@@ -25,13 +25,11 @@ from dashboard.queries import (
     compact_utc_timestamp,
     fetch_extracted_job_skills,
     fetch_jobs,
-    fetch_pipeline_runs,
     filter_jobs,
     filter_options,
     filter_role_focus,
     jobs_by_category,
     jobs_table,
-    pipeline_runs_table,
     postings_per_day,
     salary_by_category,
     search_jobs,
@@ -40,7 +38,18 @@ from dashboard.queries import (
     summary_metrics,
     tracked_skill_job_count,
 )
-from dashboard.theme import CHART_ACCENT_COLOR, render_chart_heading
+from dashboard.presentation import (
+    category_jobs_table,
+    date_axis_tick_values,
+    numeric_axis_tick_values,
+    salary_category_table,
+    skills_chart_frame,
+)
+from dashboard.theme import (
+    CHART_ACCENT_COLOR,
+    render_chart_heading,
+    style_chart,
+)
 
 
 @st.cache_data(ttl=300, show_spinner="Loading jobs from PostgreSQL...")
@@ -55,20 +64,12 @@ def load_extracted_skills():
     return fetch_extracted_job_skills()
 
 
-@st.cache_data(ttl=60, show_spinner="Loading pipeline status...")
-def load_pipeline_runs():
-    """Cache recent pipeline runs for one minute."""
-    return fetch_pipeline_runs()
-
-
-
 st.title("Remote job market")
 st.caption("Remotive and Jobicy postings, collected twice daily")
 
 try:
     all_jobs = load_jobs()
     extracted_skills = load_extracted_skills()
-    pipeline_runs = load_pipeline_runs()
 except Exception:
     st.error(
         "Unable to load dashboard data from PostgreSQL. Check that the database is "
@@ -106,16 +107,17 @@ selected_jobs = search_jobs(selected_jobs, search_term)
 metrics = summary_metrics(selected_jobs)
 recent_update = metrics["most_recent_update"]
 recent_label = (
-    recent_update.strftime("%Y-%m-%d %H:%M UTC")
+    compact_utc_timestamp(recent_update)
     if recent_update is not None
     else "—"
 )
 
-metric_columns = st.columns([1, 1, 1, 2])
+metric_columns = st.columns(4)
 metric_columns[0].metric("Total jobs", f"{metrics['total_jobs']:,}")
 metric_columns[1].metric("Jobs with salary", f"{metrics['jobs_with_salary']:,}")
 metric_columns[2].metric("Categories", f"{metrics['category_count']:,}")
-metric_columns[3].metric("Most recent update", recent_label)
+with metric_columns[3].container(key="overview_latest_update"):
+    st.metric("Most recent update", recent_label)
 
 if all_jobs.empty:
     st.info("No jobs are available in the database yet.")
@@ -151,34 +153,44 @@ insight_job_rows = (
     )
 )
 
-skills_column, category_column = st.columns(2)
+skills_column, category_column = st.columns([2, 1])
 with skills_column:
-    skill_data = skills_counts(selected_jobs, extracted_skills).head(15)
+    skill_data = skills_chart_frame(
+        skills_counts(selected_jobs, extracted_skills).head(15)
+    )
     tracked_jobs = tracked_skill_job_count(selected_jobs, extracted_skills)
     render_chart_heading("Most demanded skills", tracked_jobs)
     if skill_data.empty:
         st.info("No tracked skills are available for these jobs.")
     else:
-        skill_chart = (
+        skill_max_count = int(skill_data["job_count"].max())
+        skill_tick_values = numeric_axis_tick_values(skill_max_count)
+        skill_chart = style_chart(
             alt.Chart(skill_data)
-            .mark_bar(color=CHART_ACCENT_COLOR)
+            .mark_bar()
             .encode(
                 x=alt.X(
                     "job_count:Q",
-                    title="Number of jobs",
+                    title=None,
+                    axis=alt.Axis(values=skill_tick_values, grid=True),
                     scale=alt.Scale(domainMin=0),
                 ),
                 y=alt.Y(
                     "skill:N",
-                    title="Skill",
+                    title=None,
                     axis=alt.Axis(labelLimit=240),
                     sort=alt.SortField(field="job_count", order="descending"),
+                ),
+                color=alt.Color(
+                    "bar_color:N",
+                    scale=None,
+                    legend=None,
                 ),
                 tooltip=[
                     alt.Tooltip("skill:N", title="Skill"),
                     alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
                 ],
-            )
+            ).properties(height=320)
         )
         st.altair_chart(
             skill_chart,
@@ -198,84 +210,50 @@ with skills_column:
 with category_column:
     render_chart_heading("Jobs per category", len(selected_jobs))
     category_data = jobs_by_category(selected_jobs)
-    if category_data.empty:
+    category_table = category_jobs_table(category_data)
+    if category_table.empty:
         st.info("No category data is available for these jobs.")
     else:
-        category_chart = (
-            alt.Chart(category_data)
-            .mark_bar(color=CHART_ACCENT_COLOR)
-            .encode(
-                x=alt.X(
-                    "job_count:Q",
-                    title="Number of jobs",
-                    scale=alt.Scale(domainMin=0),
-                ),
-                y=alt.Y(
-                    "category_label:N",
-                    title="Category",
-                    axis=alt.Axis(labelLimit=360),
-                    sort=alt.SortField(field="job_count", order="descending"),
-                ),
-                tooltip=[
-                    alt.Tooltip("category:N", title="Category"),
-                    alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
-                ],
-            )
-        )
-        st.altair_chart(
-            category_chart,
+        st.dataframe(
+            category_table,
             width="stretch",
-            alt="Job counts by shared category, highest count first",
+            hide_index=True,
+            alt="Categories ranked by job count",
+            column_config={
+                "Jobs": st.column_config.ProgressColumn(
+                    "Jobs",
+                    format="%d",
+                    min_value=0,
+                    max_value=max(1, int(category_table["Jobs"].max())),
+                )
+            },
         )
 
 salary_column, posting_column = st.columns(2)
 with salary_column:
     salary_data = salary_by_category(selected_jobs)
     salary_jobs_used = int(salary_data.attrs.get("jobs_used", 0))
+    salary_table = salary_category_table(salary_data)
     render_chart_heading("Salary by category", salary_jobs_used)
-    if salary_data.empty:
+    if salary_table.empty:
         if salary_data.attrs.get("eligible_jobs", 0):
             st.info(f"No category has at least {MIN_SALARY_JOBS_PER_CATEGORY} yearly USD salary jobs.")
         else:
             st.info("No yearly USD salary data is available for these jobs.")
     else:
-        salary_axis_max = max(
-            1.0, float(salary_data["median_salary_usd"].max()) * 1.1
-        )
-        salary_chart = (
-            alt.Chart(salary_data)
-            .mark_bar(color=CHART_ACCENT_COLOR)
-            .encode(
-                x=alt.X(
-                    "median_salary_usd:Q",
-                    title="Median yearly salary (USD)",
-                    scale=alt.Scale(domain=[0, salary_axis_max], nice=False),
-                ),
-                y=alt.Y(
-                    "category_label:N",
-                    title="Category",
-                    axis=alt.Axis(labelLimit=360),
-                    sort=alt.SortField(
-                        field="median_salary_usd", order="descending"
-                    ),
-                ),
-                tooltip=[
-                    alt.Tooltip("category_label:N", title="Category"),
-                    alt.Tooltip(
-                        "salary_job_count:Q", title="Salary jobs", format=","
-                    ),
-                    alt.Tooltip(
-                        "median_salary_usd:Q",
-                        title="Median yearly salary (USD)",
-                        format=",.0f",
-                    ),
-                ],
-            )
-        )
-        st.altair_chart(
-            salary_chart,
+        st.dataframe(
+            salary_table,
             width="stretch",
-            alt="Median yearly USD salary by category with salary job counts",
+            hide_index=True,
+            alt="Yearly USD salary counts and medians by category",
+            column_config={
+                "Salary jobs n": st.column_config.NumberColumn(
+                    "Salary jobs n", format="%d"
+                ),
+                "Median yearly USD": st.column_config.NumberColumn(
+                    "Median yearly USD", format="$%d"
+                ),
+            },
         )
     st.caption(
         "Each job uses the midpoint of min and max when both are listed, or its "
@@ -303,18 +281,24 @@ with posting_column:
     if posting_data.empty:
         st.info("No publication dates are available for these jobs.")
     else:
-        postings_chart = (
+        posting_tick_values = date_axis_tick_values(
+            posting_data["publication_day"]
+        )
+        postings_chart = style_chart(
             alt.Chart(posting_data)
             .mark_line(color=CHART_ACCENT_COLOR)
             .encode(
                 x=alt.X(
                     "publication_day:T",
                     title="Date posted",
-                    axis=alt.Axis(format="%b %d"),
+                    axis=alt.Axis(
+                        format="%b %d",
+                        values=posting_tick_values,
+                    ),
                 ),
                 y=alt.Y(
                     "job_count:Q",
-                    title="Number of jobs",
+                    title=None,
                     scale=alt.Scale(zero=True),
                 ),
                 tooltip=[
@@ -327,7 +311,7 @@ with posting_column:
                     alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
                 ],
             )
-            .properties(height=95)
+            .properties(height=220)
             .facet(row=alt.Row("source:N", title=None))
             .resolve_scale(y="independent")
         )
@@ -340,7 +324,7 @@ with posting_column:
         "Counts reflect each source's fetch window, not total market volume"
     )
 
-st.subheader("Job listings")
+st.header("Job listings")
 table_data = jobs_table(selected_jobs)
 if table_data.empty:
     st.info("No job listings to display.")
@@ -354,43 +338,27 @@ else:
             "Original posting": st.column_config.LinkColumn(
                 "Original posting",
                 display_text="Open posting",
-            )
+            ),
+            "Salary range": st.column_config.TextColumn(
+                "Salary range",
+                width="large",
+            ),
         },
     )
-
-st.subheader("Pipeline status")
-run_table = pipeline_runs_table(pipeline_runs)
-if run_table.empty:
-    st.info("No pipeline runs are recorded yet.")
-else:
-    latest_run = run_table.iloc[0]
-    latest_time_label = compact_utc_timestamp(latest_run["Finished at"]) or "—"
-    run_metrics = st.columns([2, 1, 1, 1, 1, 1])
-    run_metrics[0].metric("Latest run", latest_time_label)
-    run_metrics[1].metric("Status", str(latest_run["Status"]).title())
-    run_metrics[2].metric("Jobs fetched", f"{latest_run['Jobs fetched']:,}")
-    run_metrics[3].metric("Jobs cleaned", f"{latest_run['Jobs cleaned']:,}")
-    run_metrics[4].metric("Jobs skipped", f"{latest_run['Jobs skipped']:,}")
-    run_metrics[5].metric("Jobs upserted", f"{latest_run['Jobs upserted']:,}")
-    st.caption("Last 5 runs")
-    st.dataframe(
-        run_table,
-        width="stretch",
-        hide_index=True,
-        alt="The five most recent pipeline runs and their job counts",
-    )
-
-st.divider()
-st.caption(
-    "Job data from [Remotive](https://remotive.com) and [Jobicy](https://jobicy.com). "
-    "Each listing links to its original posting. Private, non-commercial academic project."
-)
 
 with st.expander("About this data"):
     st.write(
         "Listings come from Remotive and Jobicy. Jobicy provides a rolling 7-day "
         "window; Remotive provides a small free sample. Extracted skills use a "
         "tech-focused dictionary against job titles and descriptions, so non-tech "
-        "roles can show few skills. Salary charts include yearly USD data only. "
+        "roles can show few skills. Salary summaries use yearly USD data only. "
         "This project is private and non-commercial."
     )
+
+st.markdown(
+    '<div class="source-credit">Job data from '
+    '<a href="https://remotive.com">Remotive</a> and '
+    '<a href="https://jobicy.com">Jobicy</a>. Each listing links to its original '
+    "posting. Private, non-commercial academic project.</div>",
+    unsafe_allow_html=True,
+)

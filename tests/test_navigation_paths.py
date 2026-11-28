@@ -18,8 +18,8 @@ def test_navigation_pages_use_existing_absolute_file_paths():
         and node.func.attr == "Page"
     ]
 
-    assert len(page_calls) == 2
-    expected_titles = {"Market Overview", "Skill Match"}
+    assert len(page_calls) == 3
+    expected_titles = {"Market Overview", "Skill Match", "Pipeline"}
     actual_titles = set()
 
     for page_call in page_calls:

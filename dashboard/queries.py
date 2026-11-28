@@ -170,7 +170,7 @@ def fetch_extracted_job_skills() -> pd.DataFrame:
 
 
 def fetch_pipeline_runs() -> pd.DataFrame:
-    """Fetch the latest five pipeline runs and their public run counts."""
+    """Fetch the latest ten pipeline runs and their public run counts."""
     return _fetch_read_only(
         """
         SELECT
@@ -185,7 +185,7 @@ def fetch_pipeline_runs() -> pd.DataFrame:
             reused_snapshot
         FROM pipeline_runs
         ORDER BY finished_at DESC, id DESC
-        LIMIT 5
+        LIMIT 10
         """
     )
 

@@ -25,11 +25,18 @@ combined run totals and exits unsuccessfully if either source fails.
   and one CSS injection from the app entrypoint. The overview title is
   “Remote job market” with the subtitle “Remotive and Jobicy postings, collected
   twice daily”.
-- Chart headings show a right-aligned monospace sample tag. Sample counts that
+- Chart headings show a right-aligned sample-size tag. Sample counts that
   were moved into those tags are no longer repeated in captions; captions that
   describe a method or excluded rows remain.
-- Uses `st.navigation` for Market Overview and Skill Match. Market Overview
-  retains the existing dashboard content.
+- Uses `st.navigation` for Market Overview, Skill Match, and Pipeline. Pipeline
+  shows four run summary cards and a ten-run UTC history table.
+- Uses one system font stack in Streamlit controls, headings, metric cards,
+  tables, captions, and Altair chart text. Findings and explanatory captions
+  use the secondary text role; timestamps and source credit use muted text.
+- Market Overview starts with four equal-width summary cards, then gives the
+  skills chart a wider column than the ranked category table. Salary categories
+  appear in a median-sorted table, followed by the per-source daily chart and
+  newest-first listings. Pipeline history is on its own page.
 - Navigation page paths are absolute paths built from `dashboard/app.py`, so
   they resolve regardless of the process working directory. A test checks
   that each configured page file exists.
@@ -42,13 +49,13 @@ combined run totals and exits unsuccessfully if either source fails.
   use a fixed insufficient-data sentence; a single selected overview source is
   named at the end of each finding.
 - The salary coverage finding counts listings with any salary, then counts
-  yearly USD rows included in the displayed salary chart categories. Equal
+  yearly USD rows included in the displayed salary categories. Equal
   Python and non-Python salary medians are described as the same.
 - Market Overview has an “About this data” expander describing the two source
   windows, the tech-focused skill dictionary, yearly USD salary coverage, and
   the project's private, non-commercial scope.
 - Skill Match states its any-skill match share of jobs with tracked skills and
-  uses integer x-axis ticks with at most eight tick marks.
+  uses integer x-axis ticks with at most six tick marks.
 - Uses a dark Streamlit theme, sans-serif font, and the shared blue chart color
   in both dashboard pages.
 - The Role focus radio filters all charts and listings to software development,
@@ -56,25 +63,23 @@ combined run totals and exits unsuccessfully if either source fails.
 - Daily posting counts use a continuous UTC date axis and one compact panel per
   source with independent y-scales and `Mon DD` labels. Counts reflect each
   source's fetch window, not total market volume.
-- Category chart labels put sample counts first (for example, `n=45 · Sales`)
-  and use expanded y-axis label limits so full category names remain visible.
-  Salary category bars also show the salary job count in each tooltip, extend the
-  x-axis past the longest bar, and use yearly USD only. A job's salary value is
-  the midpoint of min and max, or its available bound when only one is listed.
-  Categories with fewer than ten salary jobs are hidden.
+- The top three skills use the blue accent and the remaining skill bars use
+  neutral gray. The salary table uses yearly USD only, hides categories with
+  fewer than ten salary jobs, and sorts by median salary. A job's salary value
+  is the midpoint of min and max, or its available bound when only one is listed.
 - Filters by source, shared category, job type, and location. The sidebar search
   matches title or company without regard to case.
 - Maps provider category labels to shared dashboard names in
   `src/categories.py`; stored database values are unchanged.
 - Shows job and salary metrics, extracted skills from `extracted_job_skills`,
-  horizontal category and yearly USD salary charts, publication dates, and
-  newest-first links to original postings. Listings show their source.
-- The skills chart counts distinct jobs with each extracted skill, keeps longer
-  labels such as Google Cloud Platform visible, and reports coverage against the
-  selected jobs. Salary captions report how many jobs contributed estimates.
-- The Pipeline status section shows the latest run in a compact UTC format and
-  keeps full timestamps in the last-five-runs table. It has an empty state for a
-  database without run history.
+  a ranked category table, a yearly USD salary table, a per-source postings
+  chart, and newest-first links to original postings. Listings show their source.
+- The skills chart is 320 px tall, counts distinct jobs with each extracted
+  skill, and reports coverage against selected jobs. Category jobs use a
+  progress-bar column without sample-count prefixes.
+- The Pipeline page shows the latest run, status, fetched count, and upserted
+  count. Its last-ten-runs table uses UTC timestamps and displays snapshot
+  reuse as yes/no text, with an empty state when run history is absent.
 - Skill Match lists all tracked skills by demand, uses the same role-focus
   categories as Market Overview, and reports any/all job matches, selected-skill
   counts, the top ten co-occurring skills with percentages, yearly USD median

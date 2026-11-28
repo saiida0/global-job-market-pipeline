@@ -1,4 +1,6 @@
 import pytest
+import altair as alt
+import pandas as pd
 
 from dashboard import theme
 
@@ -49,3 +51,50 @@ def test_dashboard_css_avoids_depth_and_all_property_transitions():
 
     for forbidden in ("gradient", "box-shadow", "animation", "transition: all"):
         assert forbidden not in css
+
+
+def test_system_font_stack_is_used_by_css():
+    assert theme.FONT_STACK == (
+        '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
+    )
+    css = theme.dashboard_css()
+    assert f"font-family: {theme.FONT_STACK};" in css
+    assert "color: var(--text-secondary);\n  font-size: 14px;\n  line-height: 20px;" in css
+
+
+def test_altair_chart_style_sets_font_and_hairline_gridlines():
+    chart = alt.Chart(pd.DataFrame({"value": [1]})).mark_bar().encode(
+        x=alt.X("value:Q")
+    )
+
+    config = theme.style_chart(chart).to_dict()["config"]
+
+    assert config["font"] == theme.FONT_STACK
+    assert config["axis"]["gridColor"] == theme.HAIRLINE_COLOR
+    assert config["axis"]["grid"] is True
+    assert config["axis"]["labelFont"] == theme.FONT_STACK
+
+
+def test_chart_heading_uses_section_heading_and_formatted_sample_tag(monkeypatch):
+    rendered = {}
+
+    class FakeColumn:
+        def header(self, title):
+            rendered["title"] = title
+
+        def markdown(self, markup, unsafe_allow_html=False):
+            rendered["sample"] = markup
+            rendered["unsafe_allow_html"] = unsafe_allow_html
+
+    def fake_columns(widths, vertical_alignment):
+        rendered["widths"] = widths
+        rendered["vertical_alignment"] = vertical_alignment
+        return FakeColumn(), FakeColumn()
+
+    monkeypatch.setattr(theme.st, "columns", fake_columns)
+
+    theme.render_chart_heading("Most demanded skills", 2233)
+
+    assert rendered["title"] == "Most demanded skills"
+    assert rendered["sample"] == '<div class="sample-tag">n = 2,233</div>'
+    assert rendered["unsafe_allow_html"] is True

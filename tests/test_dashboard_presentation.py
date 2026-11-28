@@ -1,0 +1,192 @@
+import altair as alt
+import pandas as pd
+
+from dashboard import presentation, queries, theme
+
+
+def test_axis_tick_helpers_never_exceed_six_ticks():
+    numeric_ticks = presentation.numeric_axis_tick_values(101)
+    fake_dates = pd.date_range("2026-11-01", periods=12, tz="UTC")
+    date_ticks = presentation.date_axis_tick_values(fake_dates)
+
+    assert numeric_ticks[0] == 0
+    assert len(numeric_ticks) <= 6
+    assert len(date_ticks) == 6
+    assert date_ticks[0] == fake_dates[0]
+    assert date_ticks[-1] == fake_dates[-1]
+    assert presentation.date_axis_tick_values(fake_dates, max_ticks=1) == [
+        fake_dates[0]
+    ]
+
+
+def test_altair_accepts_the_explicit_date_tick_values():
+    fake_dates = pd.date_range("2026-11-01", periods=12, tz="UTC")
+    date_ticks = presentation.date_axis_tick_values(fake_dates)
+    fake_postings = pd.DataFrame(
+        {"publication_day": fake_dates, "job_count": range(len(fake_dates))}
+    )
+    chart = alt.Chart(fake_postings).mark_line().encode(
+        x=alt.X(
+            "publication_day:T",
+            axis=alt.Axis(format="%b %d", values=date_ticks),
+        ),
+        y=alt.Y("job_count:Q"),
+    )
+
+    spec = theme.style_chart(chart).to_dict()
+
+    assert len(spec["encoding"]["x"]["axis"]["values"]) == 6
+
+
+def test_skills_chart_highlights_three_highest_jobs_with_accent():
+    fake_skills = pd.DataFrame(
+        {
+            "skill": ["Rust", "Python", "SQL", "Go", "Google Cloud Platform"],
+            "job_count": [2, 10, 8, 1, 6],
+        }
+    )
+
+    chart_data = presentation.skills_chart_frame(fake_skills)
+
+    assert chart_data["skill"].tolist() == [
+        "Python",
+        "SQL",
+        "Google Cloud Platform",
+        "Rust",
+        "Go",
+    ]
+    assert chart_data["bar_color"].tolist() == [
+        theme.CHART_ACCENT_COLOR,
+        theme.CHART_ACCENT_COLOR,
+        theme.CHART_ACCENT_COLOR,
+        theme.CHART_NEUTRAL_COLOR,
+        theme.CHART_NEUTRAL_COLOR,
+    ]
+    assert presentation.skills_chart_frame(pd.DataFrame()).empty
+
+
+def test_skills_chart_frame_accepts_display_name_column():
+    fake_counts = pd.DataFrame(
+        {"display_name": ["SQL", "Python"], "job_count": [3, 8]}
+    )
+
+    chart_data = presentation.skills_chart_frame(fake_counts, "display_name")
+
+    assert chart_data["display_name"].tolist() == ["Python", "SQL"]
+    assert chart_data["bar_color"].tolist() == [
+        theme.CHART_ACCENT_COLOR,
+        theme.CHART_ACCENT_COLOR,
+    ]
+
+
+def test_category_jobs_table_is_ranked_and_has_no_count_prefix():
+    fake_categories = pd.DataFrame(
+        {
+            "category": ["Design", "Sales", "Data and Analytics"],
+            "category_label": ["n=2 · Design", "n=5 · Sales", "n=3 · Data"],
+            "job_count": [2, 5, 3],
+        }
+    )
+
+    table = presentation.category_jobs_table(fake_categories)
+
+    assert table.columns.tolist() == ["Category", "Jobs"]
+    assert table.to_dict("records") == [
+        {"Category": "Sales", "Jobs": 5},
+        {"Category": "Data and Analytics", "Jobs": 3},
+        {"Category": "Design", "Jobs": 2},
+    ]
+    assert presentation.category_jobs_table(pd.DataFrame()).columns.tolist() == [
+        "Category",
+        "Jobs",
+    ]
+
+
+def test_salary_category_table_hides_small_samples_and_sorts_by_median():
+    fake_salary = pd.DataFrame(
+        [
+            {
+                "category": "Design",
+                "salary_job_count": 12,
+                "median_salary_usd": 90_000,
+            },
+            {
+                "category": "Software Development",
+                "salary_job_count": 20,
+                "median_salary_usd": 120_000,
+            },
+            {
+                "category": "Sales",
+                "salary_job_count": 9,
+                "median_salary_usd": 150_000,
+            },
+        ]
+    )
+
+    table = presentation.salary_category_table(fake_salary)
+
+    assert table.columns.tolist() == [
+        "Category",
+        "Salary jobs n",
+        "Median yearly USD",
+    ]
+    assert table.to_dict("records") == [
+        {
+            "Category": "Software Development",
+            "Salary jobs n": 20,
+            "Median yearly USD": 120_000,
+        },
+        {"Category": "Design", "Salary jobs n": 12, "Median yearly USD": 90_000},
+    ]
+    assert presentation.salary_category_table(pd.DataFrame()).empty
+
+
+def test_pipeline_history_shows_yes_no_text_and_limits_to_ten_fake_runs():
+    fake_runs = pd.DataFrame(
+        {
+            "Started at": [f"2026-11-{day:02} 10:00 UTC" for day in range(1, 13)],
+            "Finished at": [f"2026-11-{day:02} 10:02 UTC" for day in range(1, 13)],
+            "Status": ["success"] * 12,
+            "Jobs fetched": list(range(12)),
+            "Jobs upserted": list(range(12)),
+            "Reused snapshot": [False, True] * 6,
+        }
+    )
+
+    table = presentation.pipeline_history_table(fake_runs)
+
+    assert len(table) == 10
+    assert table["Reused snapshot"].tolist()[:2] == ["no", "yes"]
+    assert presentation.pipeline_history_table(pd.DataFrame()).empty
+
+
+def test_fetch_pipeline_runs_requests_latest_ten_with_fake_result(monkeypatch):
+    captured = {}
+
+    def fake_read_only(query):
+        captured["query"] = query
+        return pd.DataFrame(columns=queries.PIPELINE_COLUMNS)
+
+    monkeypatch.setattr(queries, "_fetch_read_only", fake_read_only)
+
+    result = queries.fetch_pipeline_runs()
+
+    assert result.empty
+    assert "LIMIT 10" in captured["query"]
+
+
+def test_skill_match_metrics_change_with_selected_count_and_summary_is_primary_copy():
+    one_skill = presentation.skill_match_metric_cards(8, 3, 1)
+    multiple_skills = presentation.skill_match_metric_cards(8, 3, 2)
+
+    assert one_skill == [("Jobs matching at least one chosen skill", "8")]
+    assert multiple_skills == [
+        ("Jobs matching at least one chosen skill", "8"),
+        ("Jobs matching all chosen skills", "3"),
+    ]
+    assert presentation.format_skill_match_summary(8, 20) == (
+        "Your skills match 8 of 20 jobs with tracked skills (40.0%)"
+    )
+    assert presentation.format_skill_match_summary(0, 0) == (
+        "Your skills match 0 of 0 jobs with tracked skills (0.0%)"
+    )

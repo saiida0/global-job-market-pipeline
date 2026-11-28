@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import streamlit as st
+import altair as alt
 
 
 SPACE_4_PX = 4
@@ -60,7 +61,7 @@ TYPE_SIZE_DISPLAY_PX = TYPE_SIZES_PX[4]
 FONT_WEIGHT_REGULAR = FONT_WEIGHTS[0]
 FONT_WEIGHT_MEDIUM = FONT_WEIGHTS[1]
 SMALL_TEXT_LETTER_SPACING_PX = 0
-FONT_STACK = "sans-serif"
+FONT_STACK = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
 
 MOTION_EASING = "cubic-bezier(0.22, 1, 0.36, 1)"
 HOVER_TRANSITION_MS = 150
@@ -97,13 +98,26 @@ def dashboard_css() -> str:
   --negative: {NEGATIVE_COLOR};
 }}
 
-body, [data-testid="stAppViewContainer"] {{
-  background-color: var(--surface-page);
+body, [data-testid="stAppViewContainer"], [data-testid="stMain"],
+button, input, textarea, select, [data-baseweb],
+[data-testid="stWidgetLabel"], [data-testid="stMetric"],
+[data-testid="stDataFrame"], [data-testid="stCaptionContainer"],
+h1, h2, h3, h4, [data-testid="stHeading"] {{
   color: var(--text-primary);
   font-family: {FONT_STACK};
   font-size: {TYPE_SIZE_BODY_PX}px;
   font-weight: {FONT_WEIGHT_REGULAR};
   letter-spacing: {SMALL_TEXT_LETTER_SPACING_PX}px;
+}}
+
+body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+  background-color: var(--surface-page);
+}}
+
+[data-testid="stSidebar"] {{
+  background-color: var(--surface-sidebar);
+  color: var(--text-primary);
+  font-family: {FONT_STACK};
 }}
 
 .main .block-container {{
@@ -128,14 +142,15 @@ h1, h2, h3, h4, [data-testid="stHeading"] {{
 
 h1 {{ font-size: {TYPE_SIZE_DISPLAY_PX}px; }}
 h2 {{ font-size: {TYPE_SIZE_HEADING_2_PX}px; }}
-h3 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
-h4 {{ font-size: {TYPE_SIZE_BODY_PX}px; }}
+h3, h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
 
 [data-testid="stMetric"] {{
   background-color: var(--surface-card);
   border: {HAIRLINE_WIDTH_PX}px solid var(--hairline);
   border-radius: {CARD_RADIUS_PX}px;
   padding: {CARD_PADDING_PX[0]}px {CARD_PADDING_PX[1]}px;
+  min-height: 104px;
+  box-sizing: border-box;
 }}
 
 [data-testid="stMetricLabel"] p {{
@@ -150,19 +165,21 @@ h4 {{ font-size: {TYPE_SIZE_BODY_PX}px; }}
   color: var(--text-primary);
   font-size: {TYPE_SIZE_DISPLAY_PX}px;
   font-weight: {FONT_WEIGHT_MEDIUM};
+  font-family: {FONT_STACK};
   font-variant-numeric: tabular-nums;
 }}
 
 [data-testid="stCaptionContainer"] p {{
-  color: var(--text-muted);
-  font-size: {TYPE_SIZE_CAPTION_PX}px;
+  color: var(--text-secondary);
+  font-size: {TYPE_SIZE_BODY_PX}px;
+  line-height: 20px;
   font-weight: {FONT_WEIGHT_REGULAR};
   letter-spacing: 0;
 }}
 
 .sample-tag {{
   color: var(--text-muted);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: {FONT_STACK};
   font-size: {TYPE_SIZE_CAPTION_PX}px;
   font-weight: {FONT_WEIGHT_REGULAR};
   font-variant-numeric: tabular-nums;
@@ -170,6 +187,35 @@ h4 {{ font-size: {TYPE_SIZE_BODY_PX}px; }}
   text-align: right;
   white-space: nowrap;
   padding-bottom: {SPACE_4_PX}px;
+}}
+
+.source-credit {{
+  color: var(--text-muted);
+  font-size: {TYPE_SIZE_CAPTION_PX}px;
+  line-height: 16px;
+}}
+
+.source-credit a {{
+  color: inherit;
+}}
+
+.skill-match-summary {{
+  color: var(--text-primary);
+  font-size: {TYPE_SIZE_HEADING_3_PX}px;
+  line-height: 20px;
+  font-weight: {FONT_WEIGHT_REGULAR};
+}}
+
+[data-testid="stExpander"] {{
+  font-size: {TYPE_SIZE_HEADING_3_PX}px;
+  font-weight: {FONT_WEIGHT_MEDIUM};
+}}
+
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] p {{
+  color: var(--text-secondary);
+  font-size: {TYPE_SIZE_BODY_PX}px;
+  line-height: 20px;
+  font-weight: {FONT_WEIGHT_REGULAR};
 }}
 
 [data-testid="stVerticalBlockBorderWrapper"] {{
@@ -205,11 +251,26 @@ h4 {{ font-size: {TYPE_SIZE_BODY_PX}px; }}
 [data-testid="stDataFrame"] {{
   border: {HAIRLINE_WIDTH_PX}px solid var(--hairline);
   border-radius: {CARD_RADIUS_PX}px;
+  color: var(--text-primary);
+  font-family: {FONT_STACK};
+  font-size: {TYPE_SIZE_BODY_PX}px;
+  --gdg-font-family: {FONT_STACK};
+  --gdg-font-size: {TYPE_SIZE_BODY_PX}px;
 }}
 
 [data-testid="stDataFrame"] [role="gridcell"],
 [data-testid="stDataFrame"] [role="columnheader"] {{
   font-variant-numeric: tabular-nums;
+}}
+
+.st-key-overview_latest_update [data-testid="stMetricValue"],
+.st-key-pipeline_latest_run [data-testid="stMetricValue"] {{
+  color: var(--text-muted);
+}}
+
+.st-key-pipeline_runs_table [role="gridcell"][aria-colindex="1"],
+.st-key-pipeline_runs_table [role="gridcell"][aria-colindex="2"] {{
+  color: var(--text-muted);
 }}
 
 a, a:visited {{
@@ -243,8 +304,38 @@ a, button, input, textarea, [role="combobox"], [role="radio"], [role="option"] {
 def render_chart_heading(title: str, sample_size: int) -> None:
     """Render a chart title with a right-aligned sample-size tag."""
     title_column, sample_column = st.columns([6, 1], vertical_alignment="bottom")
-    title_column.subheader(title)
+    title_column.header(title)
     sample_column.markdown(
         f'<div class="sample-tag">n = {int(sample_size):,}</div>',
         unsafe_allow_html=True,
+    )
+
+
+def style_chart(chart):
+    """Apply the shared font, text roles, and hairline chart grid to Altair."""
+    return chart.configure(
+        font=FONT_STACK,
+        axis=alt.AxisConfig(
+            grid=True,
+            gridColor=HAIRLINE_COLOR,
+            domainColor=HAIRLINE_COLOR,
+            tickColor=HAIRLINE_COLOR,
+            labelFont=FONT_STACK,
+            labelFontSize=TYPE_SIZE_BODY_PX,
+            labelFontWeight=FONT_WEIGHT_REGULAR,
+            labelColor=TEXT_SECONDARY,
+            titleFont=FONT_STACK,
+            titleFontSize=TYPE_SIZE_BODY_PX,
+            titleFontWeight=FONT_WEIGHT_MEDIUM,
+            titleColor=TEXT_SECONDARY,
+        ),
+        legend=alt.LegendConfig(
+            labelFont=FONT_STACK,
+            labelFontSize=TYPE_SIZE_BODY_PX,
+            labelColor=TEXT_SECONDARY,
+            titleFont=FONT_STACK,
+            titleFontSize=TYPE_SIZE_BODY_PX,
+            titleFontWeight=FONT_WEIGHT_MEDIUM,
+            titleColor=TEXT_SECONDARY,
+        ),
     )
