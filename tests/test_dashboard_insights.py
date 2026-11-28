@@ -160,6 +160,25 @@ def test_salary_coverage_insight_counts_chart_eligible_salary_rows(
     assert_plain_analyst_sentence(sentence)
 
 
+def test_salary_coverage_insight_groups_large_counts():
+    jobs = pd.DataFrame(
+        {
+            "salary_min": [100_000] * 994 + [None] * (2233 - 994),
+            "salary_max": [100_000] * 994 + [None] * (2233 - 994),
+            "salary_type": ["yearly"] * 994 + [None] * (2233 - 994),
+            "currency": ["USD"] * 994 + [None] * (2233 - 994),
+            "salary_chart_used": [index < 500 for index in range(2233)],
+        }
+    )
+
+    sentence = insights.salary_coverage_insight(jobs)
+
+    assert sentence == (
+        "994 of 2,233 jobs (44.5%) list a salary; 500 of them are yearly USD "
+        "and used in the salary chart."
+    )
+
+
 def test_salary_gap_equal_medians_says_they_are_the_same(salary_jobs):
     equal_salary_jobs = salary_jobs.copy()
     equal_salary_jobs["salary_min"] = 95_000

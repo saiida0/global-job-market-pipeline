@@ -39,9 +39,10 @@ from dashboard.queries import (
     tracked_skill_job_count,
 )
 from dashboard.presentation import (
+    bar_chart_domain_and_ticks,
     category_jobs_table,
     date_axis_tick_values,
-    numeric_axis_tick_values,
+    format_count,
     salary_category_table,
     skills_chart_frame,
 )
@@ -113,18 +114,21 @@ recent_label = (
 )
 
 metric_columns = st.columns(4)
-metric_columns[0].metric("Total jobs", f"{metrics['total_jobs']:,}")
-metric_columns[1].metric("Jobs with salary", f"{metrics['jobs_with_salary']:,}")
-metric_columns[2].metric("Categories", f"{metrics['category_count']:,}")
-with metric_columns[3].container(key="overview_latest_update"):
-    st.metric("Most recent update", recent_label)
+metric_columns[0].metric("Total jobs", format_count(metrics["total_jobs"]))
+metric_columns[1].metric(
+    "Jobs with salary", format_count(metrics["jobs_with_salary"])
+)
+metric_columns[2].metric("Categories", format_count(metrics["category_count"]))
+metric_columns[3].metric("Most recent update", recent_label)
 
 if all_jobs.empty:
     st.info("No jobs are available in the database yet.")
 elif selected_jobs.empty:
     st.info("No jobs match these filters. Adjust the sidebar filters to see results.")
 
-st.caption(f"Showing {len(selected_jobs):,} of {len(all_jobs):,} jobs")
+st.caption(
+    f"Showing {format_count(len(selected_jobs))} of {format_count(len(all_jobs))} jobs"
+)
 
 insight_keys = [
     "source",
@@ -164,7 +168,7 @@ with skills_column:
         st.info("No tracked skills are available for these jobs.")
     else:
         skill_max_count = int(skill_data["job_count"].max())
-        skill_tick_values = numeric_axis_tick_values(skill_max_count)
+        skill_domain, skill_tick_values = bar_chart_domain_and_ticks(skill_max_count)
         skill_chart = style_chart(
             alt.Chart(skill_data)
             .mark_bar()
@@ -172,13 +176,17 @@ with skills_column:
                 x=alt.X(
                     "job_count:Q",
                     title=None,
-                    axis=alt.Axis(values=skill_tick_values, grid=True),
-                    scale=alt.Scale(domainMin=0),
+                    axis=alt.Axis(
+                        values=skill_tick_values,
+                        format=",d",
+                        grid=True,
+                    ),
+                    scale=alt.Scale(domain=skill_domain, nice=False),
                 ),
                 y=alt.Y(
                     "skill:N",
                     title=None,
-                    axis=alt.Axis(labelLimit=240),
+                    axis=alt.Axis(labelLimit=300, labelOverlap=False),
                     sort=alt.SortField(field="job_count", order="descending"),
                 ),
                 color=alt.Color(
@@ -190,7 +198,7 @@ with skills_column:
                     alt.Tooltip("skill:N", title="Skill"),
                     alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
                 ],
-            ).properties(height=320)
+            ).properties(height=22 * len(skill_data))
         )
         st.altair_chart(
             skill_chart,
@@ -222,7 +230,7 @@ with category_column:
             column_config={
                 "Jobs": st.column_config.ProgressColumn(
                     "Jobs",
-                    format="%d",
+                    format="%,d",
                     min_value=0,
                     max_value=max(1, int(category_table["Jobs"].max())),
                 )
@@ -246,14 +254,6 @@ with salary_column:
             width="stretch",
             hide_index=True,
             alt="Yearly USD salary counts and medians by category",
-            column_config={
-                "Salary jobs n": st.column_config.NumberColumn(
-                    "Salary jobs n", format="%d"
-                ),
-                "Median yearly USD": st.column_config.NumberColumn(
-                    "Median yearly USD", format="$%d"
-                ),
-            },
         )
     st.caption(
         "Each job uses the midpoint of min and max when both are listed, or its "
@@ -299,6 +299,7 @@ with posting_column:
                 y=alt.Y(
                     "job_count:Q",
                     title=None,
+                    axis=alt.Axis(format=",d"),
                     scale=alt.Scale(zero=True),
                 ),
                 tooltip=[

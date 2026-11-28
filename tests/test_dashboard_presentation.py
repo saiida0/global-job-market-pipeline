@@ -5,18 +5,27 @@ from dashboard import presentation, queries, theme
 
 
 def test_axis_tick_helpers_never_exceed_six_ticks():
-    numeric_ticks = presentation.numeric_axis_tick_values(101)
+    domain, numeric_ticks = presentation.bar_chart_domain_and_ticks(101)
     fake_dates = pd.date_range("2026-11-01", periods=12, tz="UTC")
     date_ticks = presentation.date_axis_tick_values(fake_dates)
 
+    assert domain[0] == 0
+    assert abs(domain[1] - 109.08) < 1e-9
     assert numeric_ticks[0] == 0
     assert len(numeric_ticks) <= 6
+    assert all(tick % 50 == 0 for tick in numeric_ticks)
     assert len(date_ticks) == 6
     assert date_ticks[0] == fake_dates[0]
     assert date_ticks[-1] == fake_dates[-1]
     assert presentation.date_axis_tick_values(fake_dates, max_ticks=1) == [
         fake_dates[0]
     ]
+
+
+def test_number_helpers_use_comma_grouping_and_usd_salary_format():
+    assert presentation.format_count(2233) == "2,233"
+    assert presentation.format_salary(195307) == "$195,307"
+    assert presentation.format_salary(None) == "—"
 
 
 def test_altair_accepts_the_explicit_date_tick_values():
@@ -133,10 +142,14 @@ def test_salary_category_table_hides_small_samples_and_sorts_by_median():
     assert table.to_dict("records") == [
         {
             "Category": "Software Development",
-            "Salary jobs n": 20,
-            "Median yearly USD": 120_000,
+            "Salary jobs n": "20",
+            "Median yearly USD": "$120,000",
         },
-        {"Category": "Design", "Salary jobs n": 12, "Median yearly USD": 90_000},
+        {
+            "Category": "Design",
+            "Salary jobs n": "12",
+            "Median yearly USD": "$90,000",
+        },
     ]
     assert presentation.salary_category_table(pd.DataFrame()).empty
 
@@ -147,7 +160,7 @@ def test_pipeline_history_shows_yes_no_text_and_limits_to_ten_fake_runs():
             "Started at": [f"2026-11-{day:02} 10:00 UTC" for day in range(1, 13)],
             "Finished at": [f"2026-11-{day:02} 10:02 UTC" for day in range(1, 13)],
             "Status": ["success"] * 12,
-            "Jobs fetched": list(range(12)),
+            "Jobs fetched": [1234, *range(1, 12)],
             "Jobs upserted": list(range(12)),
             "Reused snapshot": [False, True] * 6,
         }
@@ -157,6 +170,8 @@ def test_pipeline_history_shows_yes_no_text_and_limits_to_ten_fake_runs():
 
     assert len(table) == 10
     assert table["Reused snapshot"].tolist()[:2] == ["no", "yes"]
+    assert table["Jobs fetched"].tolist()[:3] == ["1,234", "1", "2"]
+    assert table["Jobs upserted"].tolist()[:3] == ["0", "1", "2"]
     assert presentation.pipeline_history_table(pd.DataFrame()).empty
 
 
@@ -186,6 +201,9 @@ def test_skill_match_metrics_change_with_selected_count_and_summary_is_primary_c
     ]
     assert presentation.format_skill_match_summary(8, 20) == (
         "Your skills match 8 of 20 jobs with tracked skills (40.0%)"
+    )
+    assert presentation.format_skill_match_summary(994, 2233) == (
+        "Your skills match 994 of 2,233 jobs with tracked skills (44.5%)"
     )
     assert presentation.format_skill_match_summary(0, 0) == (
         "Your skills match 0 of 0 jobs with tracked skills (0.0%)"

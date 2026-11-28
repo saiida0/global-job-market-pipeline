@@ -141,8 +141,29 @@ h1, h2, h3, h4, [data-testid="stHeading"] {{
 }}
 
 h1 {{ font-size: {TYPE_SIZE_DISPLAY_PX}px; }}
-h2 {{ font-size: {TYPE_SIZE_HEADING_2_PX}px; }}
-h3, h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
+h2, h3 {{ font-size: {TYPE_SIZE_HEADING_2_PX}px; }}
+h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
+
+[data-testid="stHeading"] h1,
+[data-testid="stHeading"] h2,
+[data-testid="stHeading"] h3,
+[data-testid="stHeading"] h4 {{
+  font-weight: {FONT_WEIGHT_MEDIUM} !important;
+  line-height: 1.2 !important;
+}}
+
+[data-testid="stHeading"] h1 {{
+  font-size: {TYPE_SIZE_DISPLAY_PX}px !important;
+}}
+
+[data-testid="stHeading"] h2,
+[data-testid="stHeading"] h3 {{
+  font-size: {TYPE_SIZE_HEADING_2_PX}px !important;
+}}
+
+[data-testid="stHeading"] h4 {{
+  font-size: {TYPE_SIZE_HEADING_3_PX}px !important;
+}}
 
 [data-testid="stMetric"] {{
   background-color: var(--surface-card);
@@ -263,11 +284,6 @@ h3, h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
   font-variant-numeric: tabular-nums;
 }}
 
-.st-key-overview_latest_update [data-testid="stMetricValue"],
-.st-key-pipeline_latest_run [data-testid="stMetricValue"] {{
-  color: var(--text-muted);
-}}
-
 .st-key-pipeline_runs_table [role="gridcell"][aria-colindex="1"],
 .st-key-pipeline_runs_table [role="gridcell"][aria-colindex="2"] {{
   color: var(--text-muted);
@@ -279,6 +295,19 @@ a, a:visited {{
 
 a:hover {{
   color: var(--text-primary);
+}}
+
+[data-testid="stSidebarNavLink"],
+[data-testid="stSidebarNavLink"] * {{
+  color: var(--text-primary) !important;
+}}
+
+[data-testid="stSidebarNavLink"] {{
+  background-color: transparent !important;
+}}
+
+[data-testid="stSidebarNavLink"][aria-current="page"] {{
+  background-color: var(--surface-raised) !important;
 }}
 
 :focus-visible {{

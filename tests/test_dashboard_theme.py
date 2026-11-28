@@ -98,3 +98,24 @@ def test_chart_heading_uses_section_heading_and_formatted_sample_tag(monkeypatch
     assert rendered["title"] == "Most demanded skills"
     assert rendered["sample"] == '<div class="sample-tag">n = 2,233</div>'
     assert rendered["unsafe_allow_html"] is True
+
+
+def test_heading_rules_override_streamlit_default_weight_and_line_height():
+    css = theme.dashboard_css()
+
+    assert '[data-testid="stHeading"] h1' in css
+    assert '[data-testid="stHeading"] h2' in css
+    assert '[data-testid="stHeading"] h3' in css
+    assert "font-weight: 500 !important;" in css
+    assert "line-height: 1.2 !important;" in css
+    assert "h2, h3 { font-size: 20px; }" in css
+
+
+def test_sidebar_navigation_links_share_color_and_mark_active_surface():
+    css = theme.dashboard_css()
+
+    assert '[data-testid="stSidebarNavLink"]' in css
+    assert '[data-testid="stSidebarNavLink"][aria-current="page"]' in css
+    assert "background-color: var(--surface-raised) !important;" in css
+    assert ".st-key-overview_latest_update" not in css
+    assert ".st-key-pipeline_latest_run" not in css

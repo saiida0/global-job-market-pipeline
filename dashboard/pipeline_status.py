@@ -11,7 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import streamlit as st
 
-from dashboard.presentation import pipeline_history_table
+from dashboard.presentation import format_count, pipeline_history_table
 from dashboard.queries import (
     compact_utc_timestamp,
     fetch_pipeline_runs,
@@ -43,11 +43,14 @@ else:
     latest_time = compact_utc_timestamp(latest_run["Finished at"]) or "—"
 
     metric_columns = st.columns(4)
-    with metric_columns[0].container(key="pipeline_latest_run"):
-        st.metric("Latest run", latest_time)
+    metric_columns[0].metric("Latest run", latest_time)
     metric_columns[1].metric("Status", str(latest_run["Status"]).title())
-    metric_columns[2].metric("Jobs fetched", f"{latest_run['Jobs fetched']:,}")
-    metric_columns[3].metric("Jobs upserted", f"{latest_run['Jobs upserted']:,}")
+    metric_columns[2].metric(
+        "Jobs fetched", format_count(latest_run["Jobs fetched"])
+    )
+    metric_columns[3].metric(
+        "Jobs upserted", format_count(latest_run["Jobs upserted"])
+    )
 
     history = pipeline_history_table(runs)
     with st.container(key="pipeline_runs_table"):

@@ -26,7 +26,7 @@ def cloud_demand_insight(jobs: pd.DataFrame) -> str:
     ]
     sample_size = len(tracked)
     if sample_size < MIN_INSIGHT_SAMPLE:
-        return f"Not enough data for a reliable finding (n={sample_size})."
+        return f"Not enough data for a reliable finding (n={sample_size:,})."
 
     cloud_jobs = int(
         tracked["skills"]
@@ -40,7 +40,7 @@ def cloud_demand_insight(jobs: pd.DataFrame) -> str:
     share = 100 * cloud_jobs / sample_size
     return (
         f"Cloud skills appeared in {share:.1f}% of jobs with a tracked skill "
-        f"(n={sample_size})."
+        f"(n={sample_size:,})."
     )
 
 
@@ -87,7 +87,7 @@ def salary_gap_insight(jobs: pd.DataFrame) -> str:
     if min(python_count, other_count) < MIN_INSIGHT_SAMPLE:
         return (
             "Not enough data for a reliable finding "
-            f"(n={min(python_count, other_count)})."
+            f"(n={min(python_count, other_count):,})."
         )
 
     python_median = float(python_group["salary_estimate"].median())
@@ -96,7 +96,7 @@ def salary_gap_insight(jobs: pd.DataFrame) -> str:
         return (
             "Python and tracked-skill jobs without Python had the same median "
             f"yearly USD salary of ${python_median:,.0f} "
-            f"(n={python_count} and n={other_count})."
+            f"(n={python_count:,} and n={other_count:,})."
         )
     salary_difference = abs(python_median - other_median)
     direction = "higher" if python_median > other_median else "lower"
@@ -107,9 +107,9 @@ def salary_gap_insight(jobs: pd.DataFrame) -> str:
     )
     return (
         f"Python jobs had a median yearly USD salary of ${python_median:,.0f} "
-        f"(n={python_count}), {difference_display} {direction} than "
+        f"(n={python_count:,}), {difference_display} {direction} than "
         f"tracked-skill jobs without Python "
-        f"(median ${other_median:,.0f}; n={other_count})."
+        f"(median ${other_median:,.0f}; n={other_count:,})."
     )
 
 
@@ -119,7 +119,7 @@ def salary_coverage_insight(jobs: pd.DataFrame) -> str:
         return "Not enough data for a reliable finding (n=0)."
     sample_size = len(jobs)
     if sample_size < MIN_INSIGHT_SAMPLE:
-        return f"Not enough data for a reliable finding (n={sample_size})."
+        return f"Not enough data for a reliable finding (n={sample_size:,})."
 
     minimum = pd.to_numeric(
         jobs.get("salary_min", pd.Series(index=jobs.index, dtype="object")),
@@ -145,8 +145,8 @@ def salary_coverage_insight(jobs: pd.DataFrame) -> str:
     ).fillna(False).astype(bool)
     chart_salary_count = int((yearly_usd & chart_used).sum())
     return (
-        f"{salary_count} of {sample_size} jobs ({salary_share:.1f}%) list a salary; "
-        f"{chart_salary_count} of them are yearly USD and used in the salary chart."
+        f"{salary_count:,} of {sample_size:,} jobs ({salary_share:.1f}%) list a salary; "
+        f"{chart_salary_count:,} of them are yearly USD and used in the salary chart."
     )
 
 
@@ -162,7 +162,7 @@ def skill_pair_insight(jobs: pd.DataFrame) -> str:
     ]
     sample_size = len(tracked)
     if sample_size < MIN_INSIGHT_SAMPLE:
-        return f"Not enough data for a reliable finding (n={sample_size})."
+        return f"Not enough data for a reliable finding (n={sample_size:,})."
 
     pair_counts: Counter[tuple[str, str]] = Counter()
     display_names: dict[str, str] = {}
@@ -178,7 +178,7 @@ def skill_pair_insight(jobs: pd.DataFrame) -> str:
 
     if not pair_counts:
         return (
-            f"No tracked-skill pair appeared together among n={sample_size} jobs."
+            f"No tracked-skill pair appeared together among n={sample_size:,} jobs."
         )
 
     pair, pair_count = sorted(
@@ -186,8 +186,8 @@ def skill_pair_insight(jobs: pd.DataFrame) -> str:
     )[0]
     return (
         f"The most common tracked-skill pair was {display_names[pair[0]]} and "
-        f"{display_names[pair[1]]}, found together in {pair_count} jobs "
-        f"(n={sample_size})."
+        f"{display_names[pair[1]]}, found together in {pair_count:,} jobs "
+        f"(n={sample_size:,})."
     )
 
 
@@ -201,19 +201,19 @@ def skill_match_insight(matches: pd.DataFrame) -> str:
     )
     matching_jobs = int(matching_value) if pd.notna(matching_value) else 0
     if matching_jobs < MIN_INSIGHT_SAMPLE:
-        return f"Not enough data for a reliable finding (n={matching_jobs})."
+        return f"Not enough data for a reliable finding (n={matching_jobs:,})."
 
     if "job_count" not in matches.columns:
         return (
             f"No unchosen tracked skill appeared among {matching_jobs} matching "
-            f"jobs (n={matching_jobs})."
+            f"jobs (n={matching_jobs:,})."
         )
     numeric_counts = pd.to_numeric(matches["job_count"], errors="coerce")
     candidates = matches.loc[numeric_counts.fillna(0) > 0].copy()
     if candidates.empty:
         return (
             f"No unchosen tracked skill appeared among {matching_jobs} matching "
-            f"jobs (n={matching_jobs})."
+            f"jobs (n={matching_jobs:,})."
         )
     candidates["_job_count"] = numeric_counts.loc[candidates.index]
     candidates = candidates.assign(
@@ -233,6 +233,6 @@ def skill_match_insight(matches: pd.DataFrame) -> str:
     share = 100 * skill_jobs / matching_jobs
     return (
         f"Among jobs matching at least one chosen skill, the most common missing "
-        f"tracked skill was {skill}, found in {skill_jobs} of n={matching_jobs} "
+        f"tracked skill was {skill}, found in {skill_jobs:,} of n={matching_jobs:,} "
         f"matching jobs ({share:.1f}%)."
     )

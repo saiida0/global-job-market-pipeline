@@ -10,8 +10,10 @@ import streamlit as st
 
 from dashboard.insights import skill_match_insight
 from dashboard.presentation import (
+    bar_chart_domain_and_ticks,
     format_skill_match_summary,
-    numeric_axis_tick_values,
+    format_count,
+    format_salary,
     skill_match_metric_cards,
     skills_chart_frame,
 )
@@ -133,7 +135,7 @@ if selected_skills:
         max_job_count = int(
             pd.to_numeric(selected_counts["job_count"], errors="coerce").max()
         )
-        tick_values = numeric_axis_tick_values(max_job_count)
+        skill_domain, tick_values = bar_chart_domain_and_ticks(max_job_count)
         selected_skill_chart = style_chart(
             alt.Chart(selected_counts)
             .mark_bar()
@@ -141,8 +143,12 @@ if selected_skills:
                 x=alt.X(
                     "job_count:Q",
                     title=None,
-                    axis=alt.Axis(format="d", values=tick_values, grid=True),
-                    scale=alt.Scale(domainMin=0),
+                    axis=alt.Axis(
+                        format=",d",
+                        values=tick_values,
+                        grid=True,
+                    ),
+                    scale=alt.Scale(domain=skill_domain, nice=False),
                 ),
                 y=alt.Y(
                     "display_name:N",
@@ -178,6 +184,7 @@ if selected_skills:
                 "percent_jobs": "Share of matching jobs",
             }
         )
+        learning_table["Jobs"] = learning_table["Jobs"].map(format_count)
         learning_table["Share of matching jobs"] = learning_table[
             "Share of matching jobs"
         ].map(lambda value: f"{float(value):.1f}%")
@@ -188,7 +195,7 @@ if selected_skills:
             alt="Ten most common unchosen skills among jobs matching the selected skills",
         )
         st.caption(
-            f"Shares use {jobs_any:,} jobs matching at least one chosen skill as the sample"
+            f"Shares use {format_count(jobs_any)} jobs matching at least one chosen skill as the sample"
         )
 
     match_insight_rows = next_skills.copy()
@@ -205,14 +212,14 @@ if selected_skills:
     salary = results["salary"].iloc[0]
     salary_job_count = int(salary["salary_job_count"])
     if salary_job_count < MIN_SALARY_JOBS_PER_CATEGORY:
-        st.info(f"Not enough salary data (n={salary_job_count:,})")
+        st.info(f"Not enough salary data (n={format_count(salary_job_count)})")
     else:
         st.metric(
             "Median yearly USD salary",
-            f"${float(salary['median_salary_usd']):,.0f}",
+            format_salary(salary["median_salary_usd"]),
         )
         st.caption(
-            f"Based on {salary_job_count:,} matching jobs with yearly USD salary data"
+            f"Based on {format_count(salary_job_count)} matching jobs with yearly USD salary data"
         )
 
     st.header("Matching jobs")
@@ -244,7 +251,7 @@ if selected_skills:
             },
         )
         st.caption(
-            f"Showing {len(jobs_table):,} of {jobs_any:,} jobs matching at least one chosen skill; "
+            f"Showing {format_count(len(jobs_table))} of {format_count(jobs_any)} jobs matching at least one chosen skill; "
             "at most 20 postings are shown"
         )
 else:
@@ -252,6 +259,6 @@ else:
 
 st.divider()
 st.caption(
-    f"Only jobs with at least one tracked skill can match ({tracked_jobs:,} jobs in this role focus). "
+    f"Only jobs with at least one tracked skill can match ({format_count(tracked_jobs)} jobs in this role focus). "
     "Data comes from Remotive and Jobicy."
 )

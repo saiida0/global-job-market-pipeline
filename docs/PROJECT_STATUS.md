@@ -32,7 +32,11 @@ combined run totals and exits unsuccessfully if either source fails.
   shows four run summary cards and a ten-run UTC history table.
 - Uses one system font stack in Streamlit controls, headings, metric cards,
   tables, captions, and Altair chart text. Findings and explanatory captions
-  use the secondary text role; timestamps and source credit use muted text.
+  use the secondary text role; source credit and run-history timestamps use
+  muted text. Metric timestamps use the primary text role.
+- Section headings use 20 px type at weight 500 and 1.2 line height. Sidebar
+  page links share the primary text color, with the active page on the raised
+  surface.
 - Market Overview starts with four equal-width summary cards, then gives the
   skills chart a wider column than the ranked category table. Salary categories
   appear in a median-sorted table, followed by the per-source daily chart and
@@ -67,6 +71,9 @@ combined run totals and exits unsuccessfully if either source fails.
   neutral gray. The salary table uses yearly USD only, hides categories with
   fewer than ten salary jobs, and sorts by median salary. A job's salary value
   is the midpoint of min and max, or its available bound when only one is listed.
+- The skills chart shows up to fifteen labels, uses 22 px rows, an 8% right
+  margin, and grouped ticks at multiples of 50. Count displays use comma
+  grouping, and salary displays use whole-dollar USD with comma grouping.
 - Filters by source, shared category, job type, and location. The sidebar search
   matches title or company without regard to case.
 - Maps provider category labels to shared dashboard names in
