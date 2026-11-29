@@ -166,3 +166,10 @@ docs/_build/
 !/data/.gitkeep
 !/logs/.gitkeep
 pytest-cache-files-*/
+
+# Keep local skill-evaluation source text out of Git.
+data/labelling/
+
+# These blinded templates contain labels and job metadata, but no descriptions.
+!analysis/labels/salary_labels.csv
+!analysis/labels/skill_labels.csv

@@ -133,6 +133,32 @@ writes only titles and up to 60 characters around each baseline Excel mention
 to `analysis/excel_context_sample.txt`. In that snapshot, the previous matcher
 matched 28 jobs and the context-aware matcher matched 10.
 
+## Accuracy Labeling Workflow
+
+Run `python -m analysis.make_samples` to make deterministic label templates
+from the existing local snapshots (seed 42). It samples up to 50 unique
+Remotive salary strings and 30 jobs from the newest Jobicy snapshot: 20 mapped
+to Software Development, Data and Analytics, or AI and Machine Learning, then
+10 from other categories. The label CSVs contain no parser or extractor
+outputs. Job titles and HTML-stripped descriptions for skill review are stored
+only in the gitignored `data/labelling/` directory; the dictionary names are
+listed in `analysis/labels/skill_dictionary.txt`.
+
+Fill salary bounds as numbers, currency as an ISO code, and period as hourly,
+monthly, or yearly. Enter `true_skills` as semicolon-separated canonical names
+from the dictionary and `other_skills` as semicolon-separated skills outside
+it. Leave blank rows unscored. To mark a skill sample with no dictionary or
+other skills as reviewed, add a short note in `notes`; otherwise the scorer
+cannot distinguish that case from an unlabeled row. Sample IDs `job_01`–
+`job_20` are the tech group and `job_21`–`job_30` are the other group.
+
+Run `python -m analysis.score_accuracy` after labeling. It reruns the parser
+and extractor locally, reports field accuracy, four-field salary exact match,
+pair-level skill precision/recall/F1, false-positive and false-negative skill
+names, and the share of manually noted skills outside the dictionary. Results
+are written as a table to `analysis/results/accuracy_summary.md`; the script
+prints only labeled-row counts and the output path.
+
 Apply schema.sql to create these PostgreSQL tables:
 
 - jobs
