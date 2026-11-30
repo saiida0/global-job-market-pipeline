@@ -22,6 +22,78 @@ def test_axis_tick_helpers_never_exceed_six_ticks():
     ]
 
 
+def test_postings_axis_ticks_are_unique_whole_numbers_and_at_most_five():
+    ticks = presentation.integer_axis_tick_values(17)
+
+    assert ticks == [0, 5, 10, 15]
+    assert len(ticks) <= 5
+    assert len(ticks) == len(set(ticks))
+    assert all(isinstance(tick, int) and tick <= 17 for tick in ticks)
+    assert presentation.integer_axis_tick_values(0) == [0]
+
+
+def test_postings_panels_use_source_specific_integer_axis_ticks():
+    fake_postings = pd.DataFrame(
+        {
+            "publication_day": pd.to_datetime(
+                ["2026-11-01", "2026-11-02", "2026-11-01", "2026-11-02"],
+                utc=True,
+            ),
+            "source": ["Remotive", "Remotive", "Jobicy", "Jobicy"],
+            "job_count": [9, 3, 4, 2],
+        }
+    )
+
+    spec = presentation.postings_per_day_chart(fake_postings).to_dict()
+    panels = {panel["title"]: panel for panel in spec["vconcat"]}
+
+    assert spec["resolve"]["scale"]["y"] == "independent"
+    assert panels["Remotive"]["encoding"]["y"]["axis"]["format"] == "d"
+    assert panels["Remotive"]["encoding"]["y"]["axis"]["values"] == [
+        0,
+        3,
+        6,
+        9,
+    ]
+    assert panels["Jobicy"]["encoding"]["y"]["axis"]["values"] == [
+        0,
+        1,
+        2,
+        3,
+        4,
+    ]
+    assert all(
+        len(panel["encoding"]["y"]["axis"]["values"])
+        == len(set(panel["encoding"]["y"]["axis"]["values"]))
+        <= 5
+        for panel in panels.values()
+    )
+
+
+def test_default_skill_selection_prefers_python_sql_then_uses_demand_rank():
+    preferred_options = pd.DataFrame(
+        {
+            "skill_name": ["Rust", "SQL", "Python", "AWS"],
+            "job_count": [100, 20, 30, 40],
+        }
+    )
+    fallback_options = pd.DataFrame(
+        {
+            "skill_name": ["SQL", "AWS", "Rust"],
+            "job_count": [7, 18, 42],
+        }
+    )
+
+    assert presentation.default_skill_selection(preferred_options) == [
+        "Python",
+        "SQL",
+    ]
+    assert presentation.default_skill_selection(fallback_options) == [
+        "Rust",
+        "AWS",
+    ]
+
+
 def test_number_helpers_use_comma_grouping_and_usd_salary_format():
     assert presentation.format_count(2233) == "2,233"
     assert presentation.format_salary(195307) == "$195,307"

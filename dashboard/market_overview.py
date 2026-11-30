@@ -41,8 +41,8 @@ from dashboard.queries import (
 from dashboard.presentation import (
     bar_chart_domain_and_ticks,
     category_jobs_table,
-    date_axis_tick_values,
     format_count,
+    postings_per_day_chart,
     salary_category_table,
     skills_chart_frame,
 )
@@ -225,6 +225,7 @@ with category_column:
         st.dataframe(
             category_table,
             width="stretch",
+            height=38 + 36 * len(category_table),
             hide_index=True,
             alt="Categories ranked by job count",
             column_config={
@@ -281,41 +282,7 @@ with posting_column:
     if posting_data.empty:
         st.info("No publication dates are available for these jobs.")
     else:
-        posting_tick_values = date_axis_tick_values(
-            posting_data["publication_day"]
-        )
-        postings_chart = style_chart(
-            alt.Chart(posting_data)
-            .mark_line(color=CHART_ACCENT_COLOR)
-            .encode(
-                x=alt.X(
-                    "publication_day:T",
-                    title="Date posted",
-                    axis=alt.Axis(
-                        format="%b %d",
-                        values=posting_tick_values,
-                    ),
-                ),
-                y=alt.Y(
-                    "job_count:Q",
-                    title=None,
-                    axis=alt.Axis(format=",d"),
-                    scale=alt.Scale(zero=True),
-                ),
-                tooltip=[
-                    alt.Tooltip("source:N", title="Source"),
-                    alt.Tooltip(
-                        "publication_day:T",
-                        title="Date posted",
-                        format="%Y-%m-%d",
-                    ),
-                    alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
-                ],
-            )
-            .properties(height=220)
-            .facet(row=alt.Row("source:N", title=None))
-            .resolve_scale(y="independent")
-        )
+        postings_chart = postings_per_day_chart(posting_data)
         st.altair_chart(
             postings_chart,
             width="stretch",

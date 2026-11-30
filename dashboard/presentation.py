@@ -4,14 +4,62 @@ from __future__ import annotations
 
 import math
 
+import altair as alt
 import pandas as pd
 
-from dashboard.queries import MIN_SALARY_JOBS_PER_CATEGORY
-from dashboard.theme import CHART_ACCENT_COLOR, CHART_NEUTRAL_COLOR
+from dashboard.queries import MIN_SALARY_JOBS_PER_CATEGORY, source_display_name
+from dashboard.theme import CHART_ACCENT_COLOR, CHART_NEUTRAL_COLOR, style_chart
 
 
 BAR_AXIS_HEADROOM = 1.08
 BAR_TICK_BASE = 50
+MAX_INTEGER_AXIS_TICKS = 5
+
+
+def integer_axis_tick_values(
+    maximum: int, max_ticks: int = MAX_INTEGER_AXIS_TICKS
+) -> list[int]:
+    """Return unique whole-number ticks from zero, capped at five values."""
+    if max_ticks < 1:
+        return []
+    max_ticks = min(int(max_ticks), MAX_INTEGER_AXIS_TICKS)
+    maximum = max(0, int(maximum))
+    if maximum == 0:
+        return [0]
+    if max_ticks == 1:
+        return [0]
+
+    step = max(1, math.ceil(maximum / (max_ticks - 1)))
+    return list(range(0, maximum + 1, step))[:max_ticks]
+
+
+def default_skill_selection(skill_options: pd.DataFrame) -> list[str]:
+    """Prefer Python and SQL when present; otherwise choose the top two skills."""
+    if skill_options.empty or "skill_name" not in skill_options.columns:
+        return []
+
+    frame = skill_options.copy()
+    frame = frame.loc[frame["skill_name"].notna()].copy()
+    frame["skill_name"] = frame["skill_name"].astype(str).str.strip()
+    frame = frame.loc[frame["skill_name"].ne("")]
+    if "job_count" in frame.columns:
+        frame["_job_count"] = pd.to_numeric(
+            frame["job_count"], errors="coerce"
+        ).fillna(0)
+        frame = frame.sort_values(
+            "_job_count", ascending=False, kind="stable"
+        )
+
+    names: list[str] = []
+    seen: set[str] = set()
+    for name in frame["skill_name"]:
+        if name.casefold() not in seen:
+            names.append(name)
+            seen.add(name.casefold())
+    names_by_fold = {name.casefold(): name for name in names}
+    if "python" in names_by_fold and "sql" in names_by_fold:
+        return [names_by_fold["python"], names_by_fold["sql"]]
+    return names[:2]
 
 
 def bar_chart_domain_and_ticks(
@@ -68,6 +116,46 @@ def date_axis_tick_values(values, max_ticks: int = 6) -> list[pd.Timestamp]:
         for index in range(max_ticks)
     ]
     return dates.iloc[indices].tolist()
+
+
+def postings_per_day_chart(posting_data: pd.DataFrame):
+    """Build one source panel with its own whole-number y-axis ticks."""
+    date_ticks = date_axis_tick_values(posting_data["publication_day"])
+    source_charts = []
+    for source in sorted(
+        posting_data["source"].dropna().unique(), key=str.casefold
+    ):
+        source_data = posting_data.loc[posting_data["source"] == source]
+        maximum = int(source_data["job_count"].max())
+        source_ticks = integer_axis_tick_values(maximum)
+        source_charts.append(
+            alt.Chart(source_data)
+            .mark_line(color=CHART_ACCENT_COLOR)
+            .encode(
+                x=alt.X(
+                    "publication_day:T",
+                    title="Date posted",
+                    axis=alt.Axis(format="%b %d", values=date_ticks),
+                ),
+                y=alt.Y(
+                    "job_count:Q",
+                    title=None,
+                    axis=alt.Axis(values=source_ticks, format="d"),
+                    scale=alt.Scale(zero=True),
+                ),
+                tooltip=[
+                    alt.Tooltip("source:N", title="Source"),
+                    alt.Tooltip(
+                        "publication_day:T",
+                        title="Date posted",
+                        format="%Y-%m-%d",
+                    ),
+                    alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
+                ],
+            )
+            .properties(height=220, title=source_display_name(source))
+        )
+    return style_chart(alt.vconcat(*source_charts).resolve_scale(y="independent"))
 
 
 def skills_chart_frame(

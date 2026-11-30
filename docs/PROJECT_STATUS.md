@@ -36,7 +36,7 @@ combined run totals and exits unsuccessfully if either source fails.
   muted text. Metric timestamps use the primary text role.
 - Section headings use 20 px type at weight 500 and 1.2 line height. Sidebar
   page links share the primary text color, with the active page on the raised
-  surface.
+  surface. Heading anchor action icons are hidden.
 - Market Overview starts with four equal-width summary cards, then gives the
   skills chart a wider column than the ranked category table. Salary categories
   appear in a median-sorted table, followed by the per-source daily chart and
@@ -66,7 +66,8 @@ combined run totals and exits unsuccessfully if either source fails.
   data and analytics, and AI and machine learning roles when selected.
 - Daily posting counts use a continuous UTC date axis and one compact panel per
   source with independent y-scales and `Mon DD` labels. Counts reflect each
-  source's fetch window, not total market volume.
+  source's fetch window, not total market volume. Each panel uses unique
+  integer y-axis ticks, capped at five.
 - The top three skills use the blue accent and the remaining skill bars use
   neutral gray. The salary table uses yearly USD only, hides categories with
   fewer than ten salary jobs, and sorts by median salary. A job's salary value
@@ -83,7 +84,8 @@ combined run totals and exits unsuccessfully if either source fails.
   chart, and newest-first links to original postings. Listings show their source.
 - The skills chart is 320 px tall, counts distinct jobs with each extracted
   skill, and reports coverage against selected jobs. Category jobs use a
-  progress-bar column without sample-count prefixes.
+  progress-bar column without sample-count prefixes; its table height scales
+  with the category row count so rows remain visible without an inner scrollbar.
 - The Pipeline page shows the latest run, status, fetched count, and upserted
   count. Its last-ten-runs table uses UTC timestamps and displays snapshot
   reuse as yes/no text, with an empty state when run history is absent.
@@ -91,6 +93,9 @@ combined run totals and exits unsuccessfully if either source fails.
   categories as Market Overview, and reports any/all job matches, selected-skill
   counts, the top ten co-occurring skills with percentages, yearly USD median
   salary when at least ten salary jobs are available, and up to 20 linked jobs.
+  Its initial skill selection is Python and SQL when both are tracked, otherwise
+  the two most demanded skills; the selection persists in session state and can
+  be cleared.
   Its footer reports the number of jobs with tracked skills. Skill Match queries
   accept a connection and bind skill selections as SQL parameters.
 - Query and shaping helpers live in `dashboard/queries.py`, with fake-data,

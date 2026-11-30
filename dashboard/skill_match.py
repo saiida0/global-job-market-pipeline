@@ -11,9 +11,10 @@ import streamlit as st
 from dashboard.insights import skill_match_insight
 from dashboard.presentation import (
     bar_chart_domain_and_ticks,
-    format_skill_match_summary,
     format_count,
     format_salary,
+    default_skill_selection,
+    format_skill_match_summary,
     skill_match_metric_cards,
     skills_chart_frame,
 )
@@ -83,6 +84,18 @@ option_names = skill_options["skill_name"].astype(str).tolist()
 display_names = dict(
     zip(skill_options["skill_name"].astype(str), skill_options["display_name"])
 )
+SKILL_SELECTION_SESSION_KEY = "skill_match_selected_skills"
+if SKILL_SELECTION_SESSION_KEY not in st.session_state:
+    st.session_state[SKILL_SELECTION_SESSION_KEY] = default_skill_selection(
+        skill_options
+    )
+else:
+    previous_selection = st.session_state.get(SKILL_SELECTION_SESSION_KEY, [])
+    if not isinstance(previous_selection, (list, tuple)):
+        previous_selection = []
+    st.session_state[SKILL_SELECTION_SESSION_KEY] = [
+        skill for skill in previous_selection if skill in option_names
+    ]
 
 with st.sidebar:
     st.subheader("Skill match filters")
@@ -91,6 +104,8 @@ with st.sidebar:
         options=option_names,
         format_func=lambda skill: display_names.get(skill, skill_display_name(skill)),
         help="Choose one or more skills to find jobs that ask for them.",
+        key=SKILL_SELECTION_SESSION_KEY,
+        persist_state="session",
     )
     role_focus = st.radio("Role focus", ROLE_FOCUS_OPTIONS)
 

@@ -165,6 +165,10 @@ h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
   font-size: {TYPE_SIZE_HEADING_3_PX}px !important;
 }}
 
+[data-testid="stHeaderActionElements"] {{
+  display: none !important;
+}}
+
 [data-testid="stMetric"] {{
   background-color: var(--surface-card);
   border: {HAIRLINE_WIDTH_PX}px solid var(--hairline);

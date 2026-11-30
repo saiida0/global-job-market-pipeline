@@ -111,6 +111,13 @@ def test_heading_rules_override_streamlit_default_weight_and_line_height():
     assert "h2, h3 { font-size: 20px; }" in css
 
 
+def test_heading_anchor_actions_are_hidden():
+    css = theme.dashboard_css()
+
+    assert '[data-testid="stHeaderActionElements"]' in css
+    assert "display: none !important;" in css
+
+
 def test_sidebar_navigation_links_share_color_and_mark_active_surface():
     css = theme.dashboard_css()
 
