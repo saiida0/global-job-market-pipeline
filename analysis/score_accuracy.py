@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Iterable, Mapping
 
 from src.clean_jobs import SalaryParser
-from src.skill_extractor import SKILL_ALIASES, extract_skills
+from src.skill_extractor import extract_skills
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,12 @@ SALARY_LABEL_FIELDS = (
     "true_period",
 )
 PARSER_FIELDS = ("min_value", "max_value", "currency", "frequency")
-SKILL_CANONICAL_NAMES = {name.casefold(): name for name in SKILL_ALIASES}
+SKILL_DICTIONARY_PATH = LABEL_DIR / "skill_dictionary.txt"
+SKILL_CANONICAL_NAMES = {
+    name.strip().casefold(): name.strip()
+    for name in SKILL_DICTIONARY_PATH.read_text(encoding="utf-8").splitlines()
+    if name.strip()
+}
 PERIOD_ALIASES = {
     "hour": "hourly",
     "hourly": "hourly",
@@ -64,12 +70,20 @@ def score_salary_rows(
     rows_used = 0
     complete_rows = 0
     exact_rows = 0
+    mismatches: list[dict[str, object]] = []
 
     for row in rows:
-        if not any(_is_filled(row.get(field)) for field in SALARY_LABEL_FIELDS):
+        notes = str(row.get("notes", "") or "").strip()
+        no_salary_expected = notes.casefold().startswith("no salary")
+        has_expected_fields = any(
+            _is_filled(row.get(field)) for field in SALARY_LABEL_FIELDS
+        )
+        if not no_salary_expected and not has_expected_fields:
             continue
+
         rows_used += 1
-        parsed = SalaryParser.parse(str(row.get("raw_text", "")))
+        raw_text = str(row.get("raw_text", "") or "")
+        parsed = SalaryParser.parse(raw_text)
         parsed_values = (
             {
                 "min_value": parsed.min_value,
@@ -81,8 +95,25 @@ def score_salary_rows(
             else {}
         )
 
+        if no_salary_expected:
+            complete_rows += 1
+            if parsed is None:
+                exact_rows += 1
+            else:
+                mismatches.append(
+                    {
+                        "sample_id": str(row.get("sample_id", "") or "").strip(),
+                        "raw_text": raw_text,
+                        "expected_values": {},
+                        "parsed_values": parsed_values,
+                        "no_salary_expected": True,
+                    }
+                )
+            continue
+
         expected_values = {}
         complete = True
+        row_mismatch = False
         for label_field, parser_field in zip(SALARY_LABEL_FIELDS, PARSER_FIELDS):
             raw_truth = row.get(label_field)
             if not _is_filled(raw_truth):
@@ -93,11 +124,29 @@ def score_salary_rows(
             field_counts[label_field]["labeled"] += 1
             if parsed_values.get(parser_field) == expected:
                 field_counts[label_field]["correct"] += 1
+            else:
+                row_mismatch = True
 
         if complete:
             complete_rows += 1
-            if all(parsed_values.get(field) == expected for field, expected in expected_values.items()):
+            if all(
+                parsed_values.get(field) == expected
+                for field, expected in expected_values.items()
+            ):
                 exact_rows += 1
+            else:
+                row_mismatch = True
+
+        if row_mismatch:
+            mismatches.append(
+                {
+                    "sample_id": str(row.get("sample_id", "") or "").strip(),
+                    "raw_text": raw_text,
+                    "expected_values": expected_values,
+                    "parsed_values": parsed_values or None,
+                    "no_salary_expected": False,
+                }
+            )
 
     accuracy = {
         label_field: {
@@ -115,6 +164,7 @@ def score_salary_rows(
         "exact_labeled": complete_rows,
         "exact_accuracy": exact_rows / complete_rows if complete_rows else None,
         "field_accuracy": accuracy,
+        "mismatches": mismatches,
     }
 
 
@@ -149,19 +199,88 @@ def precision_recall_f1(
     }
 
 
-def _skill_names(value: object, *, dictionary_names_only: bool) -> set[str]:
+def _skill_names(
+    value: object,
+    *,
+    dictionary_names_only: bool,
+    sample_id: str = "",
+) -> set[str]:
     if not isinstance(value, str):
         return set()
     names = set()
     for raw_name in value.split(";"):
         name = raw_name.strip()
-        if not name:
+        if not name or name.casefold() == "none":
             continue
         canonical = SKILL_CANONICAL_NAMES.get(name.casefold())
         if canonical is None and dictionary_names_only:
-            raise ValueError("true_skills must use canonical dictionary names")
+            closest = get_close_matches(
+                name,
+                list(SKILL_CANONICAL_NAMES.values()),
+                n=3,
+                cutoff=0,
+            )
+            suggestions = ", ".join(closest) if closest else "none"
+            raise ValueError(
+                f"Invalid true_skills value for sample_id {sample_id!r}: "
+                f"{raw_name!r}. Closest dictionary names: {suggestions}."
+            )
         names.add(canonical or name)
     return names
+
+
+def _summary_cell(value: object) -> str:
+    if value is None or value == "":
+        return "—"
+    return str(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def build_salary_mismatch_table(salary_score: Mapping[str, object]) -> str:
+    """Format the short salary strings that did not match their labels."""
+    lines = [
+        "| Sample ID | Raw text | Expected (min, max, currency, period) | Parser returned |",
+        "|---|---|---|---|",
+    ]
+    mismatches = salary_score.get("mismatches", [])
+    if not mismatches:
+        lines.append("| — | — | No salary mismatches | — |")
+        return "\n".join(lines) + "\n"
+
+    for mismatch in mismatches:
+        expected_values = mismatch["expected_values"]
+        parsed_values = mismatch["parsed_values"]
+        expected = (
+            "min=—, max=—, currency=—, period=— (no salary expected)"
+            if mismatch["no_salary_expected"]
+            else ", ".join(
+                f"{label}={_summary_cell(expected_values.get(field))}"
+                for label, field in (
+                    ("min", "min_value"),
+                    ("max", "max_value"),
+                    ("currency", "currency"),
+                    ("period", "frequency"),
+                )
+            )
+        )
+        parsed = (
+            "no salary"
+            if parsed_values is None
+            else ", ".join(
+                f"{label}={_summary_cell(parsed_values.get(field))}"
+                for label, field in (
+                    ("min", "min_value"),
+                    ("max", "max_value"),
+                    ("currency", "currency"),
+                    ("period", "frequency"),
+                )
+            )
+        )
+        lines.append(
+            f"| {_summary_cell(mismatch['sample_id'])} | "
+            f"{_summary_cell(mismatch['raw_text'])} | "
+            f"{expected} | {parsed} |"
+        )
+    return "\n".join(lines) + "\n"
 
 
 def _sample_group(sample_id: str) -> str:
@@ -177,7 +296,7 @@ def score_skill_label_rows(
     label_rows: Iterable[Mapping[str, object]],
     predictions_by_sample: Mapping[str, Iterable[str]],
 ) -> dict[str, object]:
-    """Score labeled job-skill pairs, skipping rows with no labels or note."""
+    """Score rows whose true_skills cell contains a label."""
     groups: dict[str, dict[str, object]] = {
         name: {"predicted": set(), "truth": set(), "rows_used": 0}
         for name in ("all", "tech", "other")
@@ -191,12 +310,15 @@ def score_skill_label_rows(
         sample_id = str(row.get("sample_id", "")).strip()
         true_text = row.get("true_skills", "")
         other_text = row.get("other_skills", "")
-        notes = row.get("notes", "")
-        if not any(_is_filled(value) for value in (true_text, other_text, notes)):
+        if not _is_filled(true_text):
             continue
 
         group_name = _sample_group(sample_id)
-        true_names = _skill_names(true_text, dictionary_names_only=True)
+        true_names = _skill_names(
+            true_text,
+            dictionary_names_only=True,
+            sample_id=sample_id,
+        )
         predicted_names = set(predictions_by_sample.get(sample_id, ()))
         predicted_names = {
             SKILL_CANONICAL_NAMES.get(name.casefold(), name)
@@ -274,7 +396,7 @@ def _skill_names_summary(counts: Counter[str]) -> str:
 def build_accuracy_summary(
     salary_score: Mapping[str, object], skill_score: Mapping[str, object]
 ) -> str:
-    """Format scores as a compact Markdown table without source text."""
+    """Format scores and the requested short salary source strings."""
     lines = [
         "# Parser and extractor accuracy",
         "",
@@ -301,7 +423,6 @@ def build_accuracy_summary(
     lines.append(
         f"| Salary rows used | {_count(salary_score['rows_used'])} | — |"
     )
-
     skill_metrics = skill_score["metrics"]
     for group_name, display_name in (
         ("all", "Skills: all jobs"),
@@ -341,6 +462,14 @@ def build_accuracy_summary(
         f"{_count(skill_score['other_skill_mentions'])} of "
         f"{_count(all_mentions)} manually labeled skill mentions |"
     )
+    lines.extend(
+        [
+            "",
+            "## Salary rows that did not match",
+            "",
+            *build_salary_mismatch_table(salary_score).rstrip().splitlines(),
+        ]
+    )
     return "\n".join(lines) + "\n"
 
 
@@ -363,8 +492,10 @@ def score_accuracy() -> dict[str, object]:
     RESULT_PATH.parent.mkdir(parents=True, exist_ok=True)
     RESULT_PATH.write_text(
         build_accuracy_summary(salary_score, skill_score),
-        encoding="utf-8",
+        encoding="utf-8-sig",
     )
+    print("Salary rows that did not match:")
+    print(build_salary_mismatch_table(salary_score), end="")
     print(f"Salary labeled rows used: {salary_score['rows_used']}.")
     print(f"Skill labeled rows used: {skill_score['rows_used']}.")
     print("Wrote analysis/results/accuracy_summary.md.")

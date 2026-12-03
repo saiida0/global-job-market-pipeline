@@ -150,19 +150,31 @@ only in the gitignored `data/labelling/` directory; the dictionary names are
 listed in `analysis/labels/skill_dictionary.txt`.
 
 Fill salary bounds as numbers, currency as an ISO code, and period as hourly,
-monthly, or yearly. Enter `true_skills` as semicolon-separated canonical names
-from the dictionary and `other_skills` as semicolon-separated skills outside
-it. Leave blank rows unscored. To mark a skill sample with no dictionary or
-other skills as reviewed, add a short note in `notes`; otherwise the scorer
-cannot distinguish that case from an unlabeled row. Sample IDs `job_01`–
-`job_20` are the tech group and `job_21`–`job_30` are the other group.
+monthly, or yearly. A salary row with no salary expected can be labeled with a
+`notes` value starting with `no salary`. `per_task` is a valid manually labeled
+period; because the parser cannot return it, it counts as a period-field miss.
 
-Run `python -m analysis.score_accuracy` after labeling. It reruns the parser
-and extractor locally, reports field accuracy, four-field salary exact match,
-pair-level skill precision/recall/F1, false-positive and false-negative skill
-names, and the share of manually noted skills outside the dictionary. Results
-are written as a table to `analysis/results/accuracy_summary.md`; the script
-prints only labeled-row counts and the output path.
+Enter `true_skills` as semicolon-separated names from the dictionary. Names
+are matched case-insensitively and spaces around each name are ignored. Use
+`NONE` in any case to mark a reviewed sample with no dictionary skills. An
+empty `true_skills` cell is unlabelled and the scorer skips that row, regardless
+of its `other_skills` or `notes` values. Enter `other_skills` as semicolon-
+separated free text for skills outside the dictionary; those names are not
+validated. Sample IDs `job_01`–`job_20` are the tech group and `job_21`–
+`job_30` are the other group.
+
+After labeling, run this command from the project root:
+
+~~~powershell
+python -m analysis.score_accuracy
+~~~
+
+The scorer reruns the parser and extractor locally, reports field accuracy,
+four-field salary exact match, pair-level skill precision/recall/F1, false-
+positive and false-negative skill names, and the share of manually noted skills
+outside the dictionary. It prints the labeled-row counts and a short table of
+salary rows that did not match. The full table is written in UTF-8 to
+`analysis/results/accuracy_summary.md`.
 
 Apply schema.sql to create these PostgreSQL tables:
 

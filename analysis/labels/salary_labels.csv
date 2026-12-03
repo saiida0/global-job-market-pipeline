@@ -1,14 +1,14 @@
 sample_id,raw_text,true_min,true_max,true_currency,true_period,notes
-salary_01,$85k - $155k,,,,,
-salary_02,$14 - $20/hour,,,,,
-salary_03,$1000 per task,,,,,
-salary_04,$20k -$35k,,,,,
-salary_05,$170k - $200k,,,,,
-salary_06,$50-$75 /hour,,,,,
-salary_07,70K-80K,,,,,
-salary_08,$25k - $35k,,,,,
-salary_09,OTE $25k - $35k,,,,,
-salary_10,$57K - $67K,,,,,
-salary_11,$14/hour,,,,,
-salary_12,$3.5k–$5k/month,,,,,
-salary_13,"$35,3k- $52k",,,,,
+salary_01,$85k - $155k,85000,155000,USD,yearly,
+salary_02,$14 - $20/hour,14,20,USD,hourly,
+salary_03,$1000 per task,1000,1000,USD,per_task,pay per task not a salary period
+salary_04,$20k -$35k,20000,35000,USD,yearly,
+salary_05,$170k - $200k,170000,200000,USD,yearly,
+salary_06,$50-$75 /hour,50,75,USD,hourly,
+salary_07,70K-80K,70000,80000,USD,yearly,currency not stated; assumed USD
+salary_08,$25k - $35k,25000,35000,USD,yearly,
+salary_09,OTE $25k - $35k,25000,35000,USD,yearly,OTE means includes commission
+salary_10,$57K - $67K,57000,67000,USD,yearly,
+salary_11,$14/hour,14,14,USD,hourly,
+salary_12,$3.5k–$5k/month,3500,5000,USD,monthly,
+salary_13,"$35,3k- $52k",35300,52000,USD,yearly,decimal comma read as 35.3k

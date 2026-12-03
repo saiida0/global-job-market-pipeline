@@ -1,31 +1,31 @@
 sample_id,source_id,title,true_skills,other_skills,notes
-job_01,163992,Staff AI Research Engineer,,,
-job_02,157489,Senior Backend Software Engineer,,,
-job_03,164672,Senior Application Security Engineer,,,
-job_04,156547,Junior Software Engineer – Early Career (Strong Problem solving & Coding Focus) – 100% Remote within Poland,,,
-job_05,164359,Cybersecurity Engineer,,,
-job_06,164428,Forward Deployed Engineer,,,
-job_07,154087,OrioleDB Developer (AMER),,,
-job_08,164580,Software Engineer,,,
-job_09,156564,"Sr. Engineer, Database Reliability",,,
-job_10,151770,ChatGPT Performance Engineer,,,
-job_11,163921,AI Engineer,,,
-job_12,151146,AWS Data Engineer (Senior),,,
-job_13,164115,IT Systems Administrator,,,
-job_14,157599,Systems Architect,,,
-job_15,156769,"Principal Software Engineer, SIEM (Ruby/Rails)",,,
-job_16,156884,"Staff Analyst, GTM",,,
-job_17,164663,AI Engineer (Remote - Contractor),,,
-job_18,164664,"Data Engineer, AI & Analytics (Remote - Contractor)",,,
-job_19,157553,Principal Biostatistician,,,
-job_20,154084,"Staff Engineer, Full Stack (Trust, Safety & Risk)",,,
-job_21,154015,Support Engineer I - UK,,,
-job_22,156419,Sr. Manager of CX Enablement,,,
-job_23,164639,Senior Order Processing Tech Support Specialist,,,
-job_24,157268,"Strategic Sales Director, EMEA",,,
-job_25,163930,"Solutions Consultant, Post Sales, Mid-Market",,,
-job_26,157133,Principal Technical Marketing Engineer | Spain | Remote,,,
-job_27,156545,Product Director,,,
-job_28,157006,Sr. Account Manager - Health Plans,,,
-job_29,164703,Product Manager - New Vertical (ex-founder or ex-private equity),,,
-job_30,164454,"Talent Acquisition Partner/Senior Recruiter, Technical and Product",,,
+job_01,163992,Staff AI Research Engineer,Python;Node.js;TypeScript;Docker,PyTorch,ai-drafted
+job_02,157489,Senior Backend Software Engineer,Python;TypeScript;PostgreSQL;AWS,Redis;Snowflake;Temporal;Datadog,ai-drafted; Spark Capital is an investor not Apache Spark
+job_03,164672,Senior Application Security Engineer,Python,iOS;Android;SAST,ai-drafted
+job_04,156547,Junior Software Engineer – Early Career (Strong Problem solving & Coding Focus) – 100% Remote within Poland,Node.js;TypeScript;React;AWS;Kubernetes;Terraform,React Native,ai-drafted; Node.js is not a JavaScript mention
+job_05,164359,Cybersecurity Engineer,AWS;Python;Terraform,Go;Snowflake;Databricks;Redshift;CloudFormation,ai-drafted
+job_06,164428,Forward Deployed Engineer,Python;TypeScript;Kubernetes,Go,ai-drafted
+job_07,154087,OrioleDB Developer (AMER),PostgreSQL,C,ai-drafted
+job_08,164580,Software Engineer,Java;SQL;AWS;PostgreSQL;Docker;Kubernetes,Kotlin;Spring Boot;Kafka;Redis;Helm;Grafana;Prometheus,ai-drafted
+job_09,156564,"Sr. Engineer, Database Reliability",MySQL;PostgreSQL;AWS;Terraform;Kubernetes,Redis;ElastiCache;Datadog;Prometheus;CloudWatch,ai-drafted
+job_10,151770,ChatGPT Performance Engineer,Python,Go;GPU,ai-drafted; Python only as a runtime example - verify
+job_11,163921,AI Engineer,Python;React;TypeScript;Docker;FastAPI,Flask,ai-drafted
+job_12,151146,AWS Data Engineer (Senior),SQL;AWS;Apache Spark,PySpark;EMR;Glue;Redshift;Snowflake;Athena;Presto;Airflow,ai-drafted; PySpark counted as Apache Spark - verify
+job_13,164115,IT Systems Administrator,AWS;Terraform;SQL,Ansible;CloudFormation;PowerShell;Linux;Active Directory,ai-drafted; SQL only as database support - verify
+job_14,157599,Systems Architect,SQL,Salesforce;Apex;dbt;Looker;Sigma;MCP,ai-drafted
+job_15,156769,"Principal Software Engineer, SIEM (Ruby/Rails)",JavaScript;AWS;Azure;Google Cloud Platform,Ruby on Rails;CSS;ClickHouse;Tailwind CSS;Hotwire,ai-drafted
+job_16,156884,"Staff Analyst, GTM",SQL;Python,Looker;Tableau,ai-drafted
+job_17,164663,AI Engineer (Remote - Contractor),TypeScript;Python;AWS;Terraform;Java,Vue;Kotlin;MCP,ai-drafted; Java only as nice-to-have - verify
+job_18,164664,"Data Engineer, AI & Analytics (Remote - Contractor)",SQL;Python;AWS;Terraform;Apache Spark;Java,dbt;Snowflake;Databricks;Airflow;Kafka;Kotlin;Athena;Iceberg,ai-drafted; Java only as nice-to-have - verify
+job_19,157553,Principal Biostatistician,NONE,SAS,ai-drafted
+job_20,154084,"Staff Engineer, Full Stack (Trust, Safety & Risk)",NONE,,ai-drafted
+job_21,154015,Support Engineer I - UK,JavaScript,Linux,ai-drafted; JavaScript only as preferred familiarity
+job_22,156419,Sr. Manager of CX Enablement,NONE,Salesforce;Zendesk;Looker,ai-drafted
+job_23,164639,Senior Order Processing Tech Support Specialist,SQL,Salesforce;Zendesk;NetSuite;BigQuery;Jira,ai-drafted; SQL only as nice-to-have
+job_24,157268,"Strategic Sales Director, EMEA",NONE,,ai-drafted
+job_25,163930,"Solutions Consultant, Post Sales, Mid-Market",NONE,NetSuite;Sage Intacct;Microsoft Dynamics;Oracle Fusion,ai-drafted
+job_26,157133,Principal Technical Marketing Engineer | Spain | Remote,NONE,Grafana;Prometheus;Loki;Mimir;Tempo,ai-drafted
+job_27,156545,Product Director,NONE,NetSuite,ai-drafted
+job_28,157006,Sr. Account Manager - Health Plans,NONE,,ai-drafted
+job_29,164703,Product Manager - New Vertical (ex-founder or ex-private equity),SQL;TypeScript;React,,ai-drafted; TypeScript and React only as bonus
+job_30,164454,"Talent Acquisition Partner/Senior Recruiter, Technical and Product",NONE,,ai-drafted
