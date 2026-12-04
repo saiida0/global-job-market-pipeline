@@ -15,6 +15,7 @@ from dashboard.presentation import (
     format_salary,
     default_skill_selection,
     format_skill_match_summary,
+    render_panel,
     skill_match_metric_cards,
     skills_chart_frame,
 )
@@ -31,7 +32,7 @@ from dashboard.queries import (
     skill_display_name,
     source_display_name,
 )
-from dashboard.theme import render_chart_heading, style_chart
+from dashboard.theme import SPACE_24_PX, style_chart
 
 
 @st.cache_data(ttl=300, show_spinner="Loading tracked skills...")
@@ -140,134 +141,170 @@ if selected_skills:
     if jobs_any == 0:
         st.info("No jobs match these skills and role focus. Try a different selection.")
 
-    selected_counts = skills_chart_frame(
-        results["selected_skill_counts"], "display_name"
-    )
-    render_chart_heading("Chosen skills by job demand", jobs_any)
-    if selected_counts.empty:
-        st.info("No chosen skills are available to chart.")
-    else:
-        max_job_count = int(
-            pd.to_numeric(selected_counts["job_count"], errors="coerce").max()
+    with st.container(gap=SPACE_24_PX):
+        selected_counts = skills_chart_frame(
+            results["selected_skill_counts"], "display_name"
         )
-        skill_domain, tick_values = bar_chart_domain_and_ticks(max_job_count)
-        selected_skill_chart = style_chart(
-            alt.Chart(selected_counts)
-            .mark_bar()
-            .encode(
-                x=alt.X(
-                    "job_count:Q",
-                    title=None,
-                    axis=alt.Axis(
-                        format=",d",
-                        values=tick_values,
-                        grid=True,
-                    ),
-                    scale=alt.Scale(domain=skill_domain, nice=False),
-                ),
-                y=alt.Y(
-                    "display_name:N",
-                    title=None,
-                    sort=alt.SortField(field="job_count", order="descending"),
-                ),
-                color=alt.Color("bar_color:N", scale=None, legend=None),
-                tooltip=[
-                    alt.Tooltip("display_name:N", title="Skill"),
-                    alt.Tooltip("job_count:Q", title="Jobs", format=","),
-                ],
+
+        def render_selected_skills_visual():
+            if selected_counts.empty:
+                st.info("No chosen skills are available to chart.")
+                return
+
+            max_job_count = int(
+                pd.to_numeric(selected_counts["job_count"], errors="coerce").max()
             )
-            .properties(height=min(500, max(140, 34 * len(selected_counts))))
-        )
-        st.altair_chart(
-            selected_skill_chart,
-            width="stretch",
-            alt="Chosen skills ranked by the number of jobs that request each skill",
-        )
-    st.header("Skills to learn next")
-    next_skills = results["skills_to_learn"]
-    if jobs_any == 0:
-        st.info("No matching jobs are available to identify related skills.")
-    elif next_skills.empty:
-        st.info("No other tracked skills were found in these matching jobs.")
-    else:
-        learning_table = next_skills[
-            ["display_name", "job_count", "percent_jobs"]
-        ].rename(
-            columns={
-                "display_name": "Skill",
-                "job_count": "Jobs",
-                "percent_jobs": "Share of matching jobs",
-            }
-        )
-        learning_table["Jobs"] = learning_table["Jobs"].map(format_count)
-        learning_table["Share of matching jobs"] = learning_table[
-            "Share of matching jobs"
-        ].map(lambda value: f"{float(value):.1f}%")
-        st.dataframe(
-            learning_table,
-            width="stretch",
-            hide_index=True,
-            alt="Ten most common unchosen skills among jobs matching the selected skills",
-        )
-        st.caption(
-            f"Shares use {format_count(jobs_any)} jobs matching at least one chosen skill as the sample"
-        )
-
-    match_insight_rows = next_skills.copy()
-    if match_insight_rows.empty:
-        match_insight_rows = pd.DataFrame(
-            [{"skill_name": None, "display_name": None, "job_count": 0}]
-        )
-    match_insight_rows["matching_job_count"] = jobs_any
-    match_sources = summary.get("matched_sources", [])
-    match_insight_rows["sources"] = [match_sources] * len(match_insight_rows)
-    st.caption(skill_match_insight(match_insight_rows))
-
-    st.header("Salary signal")
-    salary = results["salary"].iloc[0]
-    salary_job_count = int(salary["salary_job_count"])
-    if salary_job_count < MIN_SALARY_JOBS_PER_CATEGORY:
-        st.info(f"Not enough salary data (n={format_count(salary_job_count)})")
-    else:
-        st.metric(
-            "Median yearly USD salary",
-            format_salary(salary["median_salary_usd"]),
-        )
-        st.caption(
-            f"Based on {format_count(salary_job_count)} matching jobs with yearly USD salary data"
-        )
-
-    st.header("Matching jobs")
-    matching_jobs = results["jobs"]
-    if matching_jobs.empty:
-        st.info("No matching job listings to display.")
-    else:
-        jobs_table = matching_jobs[
-            ["title", "company_name", "source", "url"]
-        ].rename(
-            columns={
-                "title": "Title",
-                "company_name": "Company",
-                "url": "Original posting",
-            }
-        )
-        jobs_table["Source"] = jobs_table["source"].map(source_display_name)
-        jobs_table = jobs_table[["Title", "Company", "Source", "Original posting"]]
-        st.dataframe(
-            jobs_table,
-            width="stretch",
-            hide_index=True,
-            alt="Newest job postings matching at least one chosen skill",
-            column_config={
-                "Original posting": st.column_config.LinkColumn(
-                    "Original posting",
-                    display_text="Open posting",
+            skill_domain, tick_values = bar_chart_domain_and_ticks(max_job_count)
+            selected_skill_chart = style_chart(
+                alt.Chart(selected_counts)
+                .mark_bar()
+                .encode(
+                    x=alt.X(
+                        "job_count:Q",
+                        title=None,
+                        axis=alt.Axis(
+                            format=",d",
+                            values=tick_values,
+                            grid=True,
+                        ),
+                        scale=alt.Scale(domain=skill_domain, nice=False),
+                    ),
+                    y=alt.Y(
+                        "display_name:N",
+                        title=None,
+                        sort=alt.SortField(field="job_count", order="descending"),
+                    ),
+                    color=alt.Color("bar_color:N", scale=None, legend=None),
+                    tooltip=[
+                        alt.Tooltip("display_name:N", title="Skill"),
+                        alt.Tooltip("job_count:Q", title="Jobs", format=","),
+                    ],
                 )
-            },
+                .properties(height=min(500, max(140, 34 * len(selected_counts))))
+            )
+            st.altair_chart(
+                selected_skill_chart,
+                width="stretch",
+                alt="Chosen skills ranked by the number of jobs that request each skill",
+            )
+
+        render_panel(
+            "Chosen skills by job demand",
+            jobs_any,
+            render_selected_skills_visual,
         )
-        st.caption(
-            f"Showing {format_count(len(jobs_table))} of {format_count(jobs_any)} jobs matching at least one chosen skill; "
-            "at most 20 postings are shown"
+
+        next_skills = results["skills_to_learn"]
+        match_insight_rows = next_skills.copy()
+        if match_insight_rows.empty:
+            match_insight_rows = pd.DataFrame(
+                [{"skill_name": None, "display_name": None, "job_count": 0}]
+            )
+        match_insight_rows["matching_job_count"] = jobs_any
+        match_sources = summary.get("matched_sources", [])
+        match_insight_rows["sources"] = [match_sources] * len(match_insight_rows)
+
+        def render_learning_visual():
+            if jobs_any == 0:
+                st.info("No matching jobs are available to identify related skills.")
+                return
+            if next_skills.empty:
+                st.info("No other tracked skills were found in these matching jobs.")
+                return
+
+            learning_table = next_skills[
+                ["display_name", "job_count", "percent_jobs"]
+            ].rename(
+                columns={
+                    "display_name": "Skill",
+                    "job_count": "Jobs",
+                    "percent_jobs": "Share of matching jobs",
+                }
+            )
+            learning_table["Jobs"] = learning_table["Jobs"].map(format_count)
+            learning_table["Share of matching jobs"] = learning_table[
+                "Share of matching jobs"
+            ].map(lambda value: f"{float(value):.1f}%")
+            st.dataframe(
+                learning_table,
+                width="stretch",
+                hide_index=True,
+                alt="Ten most common unchosen skills among jobs matching the selected skills",
+            )
+
+        learning_captions = []
+        if jobs_any > 0 and not next_skills.empty:
+            learning_captions.append(
+                f"Shares use {format_count(jobs_any)} jobs matching at least one "
+                "chosen skill as the sample"
+            )
+        learning_captions.append(skill_match_insight(match_insight_rows))
+        render_panel(
+            "Skills to learn next",
+            jobs_any,
+            render_learning_visual,
+            captions=learning_captions,
+        )
+
+        st.header("Salary signal")
+        salary = results["salary"].iloc[0]
+        salary_job_count = int(salary["salary_job_count"])
+        if salary_job_count < MIN_SALARY_JOBS_PER_CATEGORY:
+            st.info(f"Not enough salary data (n={format_count(salary_job_count)})")
+        else:
+            st.metric(
+                "Median yearly USD salary",
+                format_salary(salary["median_salary_usd"]),
+            )
+            st.caption(
+                f"Based on {format_count(salary_job_count)} matching jobs with yearly USD salary data"
+            )
+
+        matching_jobs = results["jobs"]
+
+        def render_matching_jobs_visual():
+            if matching_jobs.empty:
+                st.info("No matching job listings to display.")
+                return
+
+            jobs_table = matching_jobs[
+                ["title", "company_name", "source", "url"]
+            ].rename(
+                columns={
+                    "title": "Title",
+                    "company_name": "Company",
+                    "url": "Original posting",
+                }
+            )
+            jobs_table["Source"] = jobs_table["source"].map(source_display_name)
+            jobs_table = jobs_table[
+                ["Title", "Company", "Source", "Original posting"]
+            ]
+            st.dataframe(
+                jobs_table,
+                width="stretch",
+                hide_index=True,
+                alt="Newest job postings matching at least one chosen skill",
+                column_config={
+                    "Original posting": st.column_config.LinkColumn(
+                        "Original posting",
+                        display_text="Open posting",
+                    )
+                },
+            )
+
+        matching_captions = []
+        if not matching_jobs.empty:
+            matching_captions.append(
+                f"Showing {format_count(len(matching_jobs))} of "
+                f"{format_count(jobs_any)} jobs matching at least one chosen skill; "
+                "at most 20 postings are shown"
+            )
+        render_panel(
+            "Matching jobs",
+            jobs_any,
+            render_matching_jobs_visual,
+            captions=matching_captions,
         )
 else:
     st.info("Choose at least one tracked skill to see matching jobs and related skills.")

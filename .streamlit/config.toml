@@ -1,3 +1,6 @@
+[client]
+toolbarMode = "viewer"
+
 [server]
 address = "localhost"
 
@@ -11,6 +14,7 @@ backgroundColor = "#141415"
 secondaryBackgroundColor = "#19191b"
 textColor = "#ededed"
 linkColor = "#60A5FA"
+borderColor = "rgba(237,237,237,0.08)"
 chartCategoricalColors = ["#2563EB", "#66666d"]
 font = "sans-serif"
 

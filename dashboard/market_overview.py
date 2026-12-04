@@ -43,12 +43,12 @@ from dashboard.presentation import (
     category_jobs_table,
     format_count,
     postings_per_day_chart,
+    render_panel,
     salary_category_table,
     skills_chart_frame,
 )
 from dashboard.theme import (
     CHART_ACCENT_COLOR,
-    render_chart_heading,
     style_chart,
 )
 
@@ -66,7 +66,7 @@ def load_extracted_skills():
 
 
 st.title("Remote job market")
-st.caption("Remotive and Jobicy postings, collected twice daily")
+st.caption("Remotive and Jobicy postings, collected by a scheduled pipeline")
 
 try:
     all_jobs = load_jobs()
@@ -126,10 +126,6 @@ if all_jobs.empty:
 elif selected_jobs.empty:
     st.info("No jobs match these filters. Adjust the sidebar filters to see results.")
 
-st.caption(
-    f"Showing {format_count(len(selected_jobs))} of {format_count(len(all_jobs))} jobs"
-)
-
 insight_keys = [
     "source",
     "source_id",
@@ -163,10 +159,12 @@ with skills_column:
         skills_counts(selected_jobs, extracted_skills).head(15)
     )
     tracked_jobs = tracked_skill_job_count(selected_jobs, extracted_skills)
-    render_chart_heading("Most demanded skills", tracked_jobs)
-    if skill_data.empty:
-        st.info("No tracked skills are available for these jobs.")
-    else:
+
+    def render_skills_visual():
+        if skill_data.empty:
+            st.info("No tracked skills are available for these jobs.")
+            return
+
         skill_max_count = int(skill_data["job_count"].max())
         skill_domain, skill_tick_values = bar_chart_domain_and_ticks(skill_max_count)
         skill_chart = style_chart(
@@ -205,23 +203,32 @@ with skills_column:
             width="stretch",
             alt="Top extracted skills sorted by the number of matching jobs",
         )
-    st.caption(
-        f"Jobs with at least one tracked skill (of {len(selected_jobs):,} jobs)"
-    )
-    st.caption(
-        add_selected_source(cloud_demand_insight(insight_job_rows), selected_sources)
-    )
-    st.caption(
-        add_selected_source(skill_pair_insight(insight_job_rows), selected_sources)
+
+    render_panel(
+        "Most demanded skills",
+        tracked_jobs,
+        render_skills_visual,
+        captions=[
+            f"Jobs with at least one tracked skill (of {len(selected_jobs):,} jobs)",
+            add_selected_source(
+                cloud_demand_insight(insight_job_rows), selected_sources
+            ),
+            add_selected_source(
+                skill_pair_insight(insight_job_rows), selected_sources
+            ),
+        ],
+        height="stretch",
     )
 
 with category_column:
-    render_chart_heading("Jobs per category", len(selected_jobs))
     category_data = jobs_by_category(selected_jobs)
     category_table = category_jobs_table(category_data)
-    if category_table.empty:
-        st.info("No category data is available for these jobs.")
-    else:
+
+    def render_category_visual():
+        if category_table.empty:
+            st.info("No category data is available for these jobs.")
+            return
+
         st.dataframe(
             category_table,
             width="stretch",
@@ -238,25 +245,37 @@ with category_column:
             },
         )
 
+    render_panel(
+        "Jobs per category",
+        len(selected_jobs),
+        render_category_visual,
+        height="stretch",
+    )
+
 salary_column, posting_column = st.columns(2)
 with salary_column:
     salary_data = salary_by_category(selected_jobs)
     salary_jobs_used = int(salary_data.attrs.get("jobs_used", 0))
     salary_table = salary_category_table(salary_data)
-    render_chart_heading("Salary by category", salary_jobs_used)
-    if salary_table.empty:
-        if salary_data.attrs.get("eligible_jobs", 0):
-            st.info(f"No category has at least {MIN_SALARY_JOBS_PER_CATEGORY} yearly USD salary jobs.")
+
+    def render_salary_visual():
+        if salary_table.empty:
+            if salary_data.attrs.get("eligible_jobs", 0):
+                st.info(
+                    f"No category has at least {MIN_SALARY_JOBS_PER_CATEGORY} "
+                    "yearly USD salary jobs."
+                )
+            else:
+                st.info("No yearly USD salary data is available for these jobs.")
         else:
-            st.info("No yearly USD salary data is available for these jobs.")
-    else:
-        st.dataframe(
-            salary_table,
-            width="stretch",
-            hide_index=True,
-            alt="Yearly USD salary counts and medians by category",
-        )
-    st.caption(
+            st.dataframe(
+                salary_table,
+                width="stretch",
+                hide_index=True,
+                alt="Yearly USD salary counts and medians by category",
+            )
+
+    salary_method_caption = (
         "Each job uses the midpoint of min and max when both are listed, or its "
         "available bound when only one is listed. "
         f"Categories with fewer than {MIN_SALARY_JOBS_PER_CATEGORY} salary jobs are hidden."
@@ -266,37 +285,58 @@ with salary_column:
     salary_coverage_rows["salary_chart_used"] = salary_coverage_rows[
         "category"
     ].astype(str).isin(salary_chart_categories)
-    st.caption(
-        add_selected_source(
-            salary_coverage_insight(salary_coverage_rows), selected_sources
-        )
-    )
-    st.caption(
-        add_selected_source(salary_gap_insight(insight_job_rows), selected_sources)
+
+    render_panel(
+        "Salary by category",
+        salary_jobs_used,
+        render_salary_visual,
+        captions=[
+            salary_method_caption,
+            add_selected_source(
+                salary_coverage_insight(salary_coverage_rows), selected_sources
+            ),
+            add_selected_source(
+                salary_gap_insight(insight_job_rows), selected_sources
+            ),
+        ],
+        height="stretch",
     )
 
 with posting_column:
     posting_data = postings_per_day(selected_jobs)
-    dated_jobs = int(posting_data["job_count"].sum()) if not posting_data.empty else 0
-    render_chart_heading("Postings per day", dated_jobs)
-    if posting_data.empty:
-        st.info("No publication dates are available for these jobs.")
-    else:
+    dated_jobs = (
+        int(posting_data["job_count"].sum()) if not posting_data.empty else 0
+    )
+
+    def render_postings_visual():
+        if posting_data.empty:
+            st.info("No publication dates are available for these jobs.")
+            return
+
         postings_chart = postings_per_day_chart(posting_data)
         st.altair_chart(
             postings_chart,
             width="stretch",
             alt="Daily job postings by source in separate panels",
         )
-    st.caption(
-        "Counts reflect each source's fetch window, not total market volume"
+
+    render_panel(
+        "Postings per day",
+        dated_jobs,
+        render_postings_visual,
+        captions=[
+            "Counts reflect each source's fetch window, not total market volume"
+        ],
+        height="stretch",
     )
 
-st.header("Job listings")
 table_data = jobs_table(selected_jobs)
-if table_data.empty:
-    st.info("No job listings to display.")
-else:
+
+def render_listings_visual():
+    if table_data.empty:
+        st.info("No job listings to display.")
+        return
+
     st.dataframe(
         table_data,
         width="stretch",
@@ -313,6 +353,16 @@ else:
             ),
         },
     )
+
+render_panel(
+    "Job listings",
+    len(selected_jobs),
+    render_listings_visual,
+    captions=[
+        f"Showing {format_count(len(selected_jobs))} of "
+        f"{format_count(len(all_jobs))} jobs"
+    ],
+)
 
 with st.expander("About this data"):
     st.write(

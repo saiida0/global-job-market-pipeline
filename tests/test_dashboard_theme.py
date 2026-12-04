@@ -46,11 +46,37 @@ def test_text_tokens_meet_wcag_contrast_on_page_and_card(foreground, background)
     assert _contrast_ratio(foreground, background) >= 4.5
 
 
-def test_dashboard_css_avoids_depth_and_all_property_transitions():
+def test_dashboard_css_has_no_shadows_gradients_or_animation():
     css = theme.dashboard_css().casefold()
 
-    for forbidden in ("gradient", "box-shadow", "animation", "transition: all"):
+    for forbidden in ("box-shadow", "gradient", "animation", "transition"):
         assert forbidden not in css
+
+
+def test_panels_have_one_transparent_hairline_frame_and_tables_have_no_frame():
+    css = theme.dashboard_css()
+    panel_rules = css.split(
+        '[data-testid="stVerticalBlockBorderWrapper"] {', 1
+    )[1].split("}", 1)[0]
+    table_rules = css.split('[data-testid="stDataFrame"] {', 1)[1].split("}", 1)[0]
+
+    assert f"background-color: {theme.PANEL_BACKGROUND};" in panel_rules
+    assert (
+        f"border: {theme.HAIRLINE_WIDTH_PX}px solid var(--hairline);" in panel_rules
+    )
+    assert f"border-radius: {theme.PANEL_RADIUS_PX}px;" in panel_rules
+    assert f"padding: {theme.PANEL_PADDING_PX}px;" in panel_rules
+    assert f"border: {theme.TABLE_OUTER_BORDER};" in table_rules
+    assert f"border-radius: {theme.TABLE_RADIUS_PX}px;" in table_rules
+
+
+def test_main_scroll_container_is_excluded_from_visible_focus_ring():
+    css = theme.dashboard_css()
+
+    assert '[data-testid="stMain"]:focus-visible' in css
+    assert "outline: none;" in css
+    assert ':focus-visible:not([data-testid="stMain"])' in css
+    assert "outline: 2px solid var(--link-text);" in css
 
 
 def test_system_font_stack_is_used_by_css():
@@ -73,6 +99,8 @@ def test_altair_chart_style_sets_font_and_hairline_gridlines():
     assert config["axis"]["gridColor"] == theme.HAIRLINE_COLOR
     assert config["axis"]["grid"] is True
     assert config["axis"]["labelFont"] == theme.FONT_STACK
+    assert config["background"] == theme.CHART_BACKGROUND
+    assert config["padding"] == theme.CHART_PADDING_PX
 
 
 def test_chart_heading_uses_section_heading_and_formatted_sample_tag(monkeypatch):

@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
+from typing import Literal
 
 import altair as alt
 import pandas as pd
+import streamlit as st
 
 from dashboard.queries import MIN_SALARY_JOBS_PER_CATEGORY, source_display_name
-from dashboard.theme import CHART_ACCENT_COLOR, CHART_NEUTRAL_COLOR, style_chart
+from dashboard.theme import (
+    CHART_ACCENT_COLOR,
+    CHART_NEUTRAL_COLOR,
+    SPACE_12_PX,
+    render_chart_heading,
+    style_chart,
+)
 
 
 BAR_AXIS_HEADROOM = 1.08
@@ -19,7 +28,7 @@ MAX_INTEGER_AXIS_TICKS = 5
 def integer_axis_tick_values(
     maximum: int, max_ticks: int = MAX_INTEGER_AXIS_TICKS
 ) -> list[int]:
-    """Return unique whole-number ticks from zero, capped at five values."""
+    """Return rounded whole-number ticks from zero, capped at five values."""
     if max_ticks < 1:
         return []
     max_ticks = min(int(max_ticks), MAX_INTEGER_AXIS_TICKS)
@@ -29,8 +38,30 @@ def integer_axis_tick_values(
     if max_ticks == 1:
         return [0]
 
-    step = max(1, math.ceil(maximum / (max_ticks - 1)))
-    return list(range(0, maximum + 1, step))[:max_ticks]
+    magnitude = 10
+    while True:
+        for multiplier in (1, 2, 5):
+            step = multiplier * magnitude
+            tick_count = math.ceil(maximum / step) + 1
+            if tick_count <= max_ticks:
+                rounded_maximum = math.ceil(maximum / step) * step
+                return list(range(0, rounded_maximum + 1, step))
+        magnitude *= 10
+
+
+def render_panel(
+    title: str,
+    sample_size: int,
+    render_visual: Callable[[], None],
+    captions: Iterable[str] = (),
+    height: Literal["content", "stretch"] = "content",
+) -> None:
+    """Render a bordered panel with its heading, visual, then supporting text."""
+    with st.container(border=True, height=height, gap=SPACE_12_PX):
+        render_chart_heading(title, sample_size)
+        render_visual()
+        for caption in captions:
+            st.caption(caption)
 
 
 def default_skill_selection(skill_options: pd.DataFrame) -> list[str]:
@@ -141,7 +172,10 @@ def postings_per_day_chart(posting_data: pd.DataFrame):
                     "job_count:Q",
                     title=None,
                     axis=alt.Axis(values=source_ticks, format="d"),
-                    scale=alt.Scale(zero=True),
+                    scale=alt.Scale(
+                        domain=[0, max(1, source_ticks[-1])],
+                        nice=False,
+                    ),
                 ),
                 tooltip=[
                     alt.Tooltip("source:N", title="Source"),

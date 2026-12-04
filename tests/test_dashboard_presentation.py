@@ -22,14 +22,18 @@ def test_axis_tick_helpers_never_exceed_six_ticks():
     ]
 
 
-def test_postings_axis_ticks_are_unique_whole_numbers_and_at_most_five():
+def test_postings_axis_ticks_round_up_to_nice_whole_numbers_and_at_most_five():
     ticks = presentation.integer_axis_tick_values(17)
 
-    assert ticks == [0, 5, 10, 15]
+    assert ticks == [0, 10, 20]
     assert len(ticks) <= 5
     assert len(ticks) == len(set(ticks))
-    assert all(isinstance(tick, int) and tick <= 17 for tick in ticks)
+    assert all(isinstance(tick, int) and tick % 10 == 0 for tick in ticks)
     assert presentation.integer_axis_tick_values(0) == [0]
+
+
+def test_postings_ticks_show_a_rounded_200_maximum():
+    assert presentation.integer_axis_tick_values(198) == [0, 50, 100, 150, 200]
 
 
 def test_postings_panels_use_source_specific_integer_axis_ticks():
@@ -40,7 +44,7 @@ def test_postings_panels_use_source_specific_integer_axis_ticks():
                 utc=True,
             ),
             "source": ["Remotive", "Remotive", "Jobicy", "Jobicy"],
-            "job_count": [9, 3, 4, 2],
+            "job_count": [198, 180, 34, 20],
         }
     )
 
@@ -51,23 +55,76 @@ def test_postings_panels_use_source_specific_integer_axis_ticks():
     assert panels["Remotive"]["encoding"]["y"]["axis"]["format"] == "d"
     assert panels["Remotive"]["encoding"]["y"]["axis"]["values"] == [
         0,
-        3,
-        6,
-        9,
+        50,
+        100,
+        150,
+        200,
     ]
     assert panels["Jobicy"]["encoding"]["y"]["axis"]["values"] == [
         0,
-        1,
-        2,
-        3,
-        4,
+        10,
+        20,
+        30,
+        40,
     ]
+    assert panels["Remotive"]["encoding"]["y"]["scale"]["domain"] == [0, 200]
+    assert panels["Jobicy"]["encoding"]["y"]["scale"]["domain"] == [0, 40]
     assert all(
         len(panel["encoding"]["y"]["axis"]["values"])
         == len(set(panel["encoding"]["y"]["axis"]["values"]))
         <= 5
         for panel in panels.values()
     )
+
+
+def test_render_panel_keeps_heading_visual_and_captions_in_order(monkeypatch):
+    rendered = []
+
+    class FakePanel:
+        def __enter__(self):
+            rendered.append("enter")
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            rendered.append("exit")
+            return False
+
+    def fake_container(**kwargs):
+        rendered.append(("container", kwargs))
+        return FakePanel()
+
+    monkeypatch.setattr(presentation.st, "container", fake_container)
+    monkeypatch.setattr(
+        presentation,
+        "render_chart_heading",
+        lambda title, sample: rendered.append(("heading", title, sample)),
+    )
+    monkeypatch.setattr(
+        presentation.st,
+        "caption",
+        lambda value: rendered.append(("caption", value)),
+    )
+
+    presentation.render_panel(
+        "Fake panel",
+        812,
+        lambda: rendered.append(("visual",)),
+        captions=["A caption", "A finding"],
+        height="stretch",
+    )
+
+    assert rendered == [
+        (
+            "container",
+            {"border": True, "height": "stretch", "gap": theme.SPACE_12_PX},
+        ),
+        "enter",
+        ("heading", "Fake panel", 812),
+        ("visual",),
+        ("caption", "A caption"),
+        ("caption", "A finding"),
+        "exit",
+    ]
 
 
 def test_default_skill_selection_prefers_python_sql_then_uses_demand_rank():

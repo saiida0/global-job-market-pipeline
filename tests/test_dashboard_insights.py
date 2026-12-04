@@ -148,6 +148,44 @@ def test_salary_gap_insight_uses_yearly_usd_and_both_group_counts(salary_jobs):
     assert_plain_analyst_sentence(sentence)
 
 
+def test_salary_gap_difference_uses_whole_dollars():
+    other_salaries = [
+        88_000,
+        88_000,
+        88_000,
+        88_000,
+        88_574,
+        88_575,
+        89_000,
+        89_000,
+        89_000,
+        89_000,
+    ]
+    salaries = [100_000] * 10 + other_salaries
+    jobs = pd.DataFrame(
+        [
+            {
+                "skills": ["Python"] if index < 10 else ["SQL"],
+                "salary_min": salary,
+                "salary_max": salary,
+                "salary_type": "yearly",
+                "currency": "USD",
+            }
+            for index, salary in enumerate(salaries)
+        ]
+    )
+
+    sentence = insights.salary_gap_insight(jobs)
+
+    assert sentence == (
+        "Python jobs had a median yearly USD salary of $100,000 (n=10), "
+        "$11,426 higher than tracked-skill jobs without Python "
+        "(median $88,574; n=10)."
+    )
+    assert "$11,425.5" not in sentence
+    assert_plain_analyst_sentence(sentence)
+
+
 def test_salary_coverage_insight_counts_chart_eligible_salary_rows(
     salary_coverage_jobs,
 ):
@@ -209,10 +247,28 @@ def test_skill_match_insight_reports_missing_skill_share(skill_match_rows):
 
     assert sentence == (
         "Among jobs matching at least one chosen skill, the most common missing "
-        "tracked skill was SQL, found in 12 of n=20 matching jobs "
+        "tracked skill was SQL, found in 12 of 20 matching jobs "
         "(60.0%)."
     )
     assert_plain_analyst_sentence(sentence)
+
+
+def test_skill_match_insight_finding_uses_plain_matching_job_count():
+    fake_matches = pd.DataFrame(
+        [
+            {
+                "skill_name": "python",
+                "display_name": "Python",
+                "job_count": 257,
+                "matching_job_count": 812,
+            }
+        ]
+    )
+
+    assert insights.skill_match_insight(fake_matches) == (
+        "Among jobs matching at least one chosen skill, the most common missing "
+        "tracked skill was Python, found in 257 of 812 matching jobs (31.7%)."
+    )
 
 
 def test_all_insights_use_the_small_sample_fallback():

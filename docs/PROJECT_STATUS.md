@@ -23,11 +23,16 @@ combined run totals and exits unsuccessfully if either source fails.
 - Run from the project root with `streamlit run dashboard/app.py`.
 - Uses fixed design tokens in `dashboard/theme.py`, a dark sans-serif theme,
   and one CSS injection from the app entrypoint. The overview title is
-  “Remote job market” with the subtitle “Remotive and Jobicy postings, collected
-  twice daily”.
+  “Remote job market” with the subtitle
+  “Remotive and Jobicy postings, collected by a scheduled pipeline”.
 - Chart headings show a right-aligned sample-size tag. Sample counts that
   were moved into those tags are no longer repeated in captions; captions that
   describe a method or excluded rows remain.
+- Chart and table panels show the heading and sample tag, then the visual, then
+  its captions and findings. Panels use one hairline frame, 12 px corners,
+  20 px padding, transparent backgrounds, and 12 px internal gaps. Stacked
+  panels use 24 px gaps, layout rows use 32 px gaps, and panels in the same
+  column stretch to equal heights. Tables have no second outer frame.
 - Uses `st.navigation` for Market Overview, Skill Match, and Pipeline. Pipeline
   shows four run summary cards and a ten-run UTC history table.
 - Uses one system font stack in Streamlit controls, headings, metric cards,
@@ -59,15 +64,20 @@ combined run totals and exits unsuccessfully if either source fails.
   windows, the tech-focused skill dictionary, yearly USD salary coverage, and
   the project's private, non-commercial scope.
 - Skill Match states its any-skill match share of jobs with tracked skills and
-  uses integer x-axis ticks with at most six tick marks.
+  uses integer x-axis ticks with at most six tick marks. Its missing-skill
+  finding says “found in X of Y matching jobs”; sample-size tags remain beside
+  the chart headings.
 - Uses a dark Streamlit theme, sans-serif font, and the shared blue chart color
-  in both dashboard pages.
+  in both dashboard pages. The theme border color matches the hairline, and
+  viewer toolbar mode hides the Deploy button. Keyboard focus remains visible
+  on controls while the main scroll container has no focus outline.
 - The Role focus radio filters all charts and listings to software development,
   data and analytics, and AI and machine learning roles when selected.
 - Daily posting counts use a continuous UTC date axis and one compact panel per
   source with independent y-scales and `Mon DD` labels. Counts reflect each
-  source's fetch window, not total market volume. Each panel uses unique
-  integer y-axis ticks, capped at five.
+  source's fetch window, not total market volume. Each panel uses whole-number
+  ticks at nice multiples of 10, 20, 50, or 100, capped at five, with the
+  upper value rounded up to include the data maximum.
 - The top three skills use the blue accent and the remaining skill bars use
   neutral gray. The salary table uses yearly USD only, hides categories with
   fewer than ten salary jobs, and sorts by median salary. A job's salary value

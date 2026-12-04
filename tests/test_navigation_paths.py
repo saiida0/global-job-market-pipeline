@@ -4,6 +4,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 APP_FILE = PROJECT_ROOT / "dashboard" / "app.py"
+OVERVIEW_FILE = PROJECT_ROOT / "dashboard" / "market_overview.py"
 
 
 def test_navigation_pages_use_existing_absolute_file_paths():
@@ -48,3 +49,11 @@ def test_navigation_pages_use_existing_absolute_file_paths():
         actual_titles.add(title)
 
     assert actual_titles == expected_titles
+
+
+def test_market_overview_uses_the_scheduled_pipeline_subtitle():
+    source = OVERVIEW_FILE.read_text(encoding="utf-8")
+    old_subtitle = "Remotive and Jobicy postings, collected " + "twice daily"
+
+    assert "Remotive and Jobicy postings, collected by a scheduled pipeline" in source
+    assert old_subtitle not in source

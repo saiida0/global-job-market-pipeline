@@ -7,6 +7,8 @@ from itertools import combinations
 
 import pandas as pd
 
+from dashboard.presentation import format_salary
+
 
 MIN_INSIGHT_SAMPLE = 10
 CLOUD_SKILLS = frozenset(
@@ -95,21 +97,17 @@ def salary_gap_insight(jobs: pd.DataFrame) -> str:
     if python_median == other_median:
         return (
             "Python and tracked-skill jobs without Python had the same median "
-            f"yearly USD salary of ${python_median:,.0f} "
+            f"yearly USD salary of {format_salary(python_median)} "
             f"(n={python_count:,} and n={other_count:,})."
         )
     salary_difference = abs(python_median - other_median)
     direction = "higher" if python_median > other_median else "lower"
-    difference_display = (
-        f"${salary_difference:,.0f}"
-        if salary_difference.is_integer()
-        else "$" + f"{salary_difference:,.2f}".rstrip("0").rstrip(".")
-    )
+    difference_display = format_salary(salary_difference)
     return (
-        f"Python jobs had a median yearly USD salary of ${python_median:,.0f} "
+        f"Python jobs had a median yearly USD salary of {format_salary(python_median)} "
         f"(n={python_count:,}), {difference_display} {direction} than "
         f"tracked-skill jobs without Python "
-        f"(median ${other_median:,.0f}; n={other_count:,})."
+        f"(median {format_salary(other_median)}; n={other_count:,})."
     )
 
 
@@ -233,6 +231,6 @@ def skill_match_insight(matches: pd.DataFrame) -> str:
     share = 100 * skill_jobs / matching_jobs
     return (
         f"Among jobs matching at least one chosen skill, the most common missing "
-        f"tracked skill was {skill}, found in {skill_jobs:,} of n={matching_jobs:,} "
+        f"tracked skill was {skill}, found in {skill_jobs:,} of {matching_jobs:,} "
         f"matching jobs ({share:.1f}%)."
     )

@@ -50,6 +50,11 @@ CONTROL_RADIUS_RANGE_PX = (8, 10)
 CARD_RADIUS_RANGE_PX = (12, 16)
 CONTROL_RADIUS_PX = CONTROL_RADIUS_RANGE_PX[0]
 CARD_RADIUS_PX = CARD_RADIUS_RANGE_PX[0]
+PANEL_RADIUS_PX = CARD_RADIUS_PX
+PANEL_PADDING_PX = SPACE_20_PX
+PANEL_BACKGROUND = "transparent"
+TABLE_OUTER_BORDER = "none"
+TABLE_RADIUS_PX = 0
 
 TYPE_SIZES_PX = (12, 14, 16, 20, 28)
 FONT_WEIGHTS = (400, 500)
@@ -63,14 +68,13 @@ FONT_WEIGHT_MEDIUM = FONT_WEIGHTS[1]
 SMALL_TEXT_LETTER_SPACING_PX = 0
 FONT_STACK = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
 
-MOTION_EASING = "cubic-bezier(0.22, 1, 0.36, 1)"
-HOVER_TRANSITION_MS = 150
-
 PAGE_SIDE_PADDING_PX = SPACE_32_PX
 PAGE_MAX_WIDTH_PX = 1440
 SECTION_GAP_PX = SPACE_32_PX
-INNER_SECTION_GAP_PX = SPACE_16_PX
+INNER_SECTION_GAP_PX = SPACE_24_PX
 CARD_PADDING_PX = (SPACE_20_PX, SPACE_24_PX)
+CHART_BACKGROUND = "transparent"
+CHART_PADDING_PX = SPACE_12_PX
 SIDEBAR_ROW_HEIGHT_PX = (32, 36)
 SIDEBAR_ROW_GAP_PX = (2, 4)
 SIDEBAR_CONTROL_HEIGHT_PX = sum(SIDEBAR_ROW_HEIGHT_PX) // 2
@@ -244,10 +248,11 @@ h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
 }}
 
 [data-testid="stVerticalBlockBorderWrapper"] {{
-  background-color: var(--surface-card);
-  border-color: var(--hairline);
-  border-radius: {CARD_RADIUS_PX}px;
-  padding: {CARD_PADDING_PX[0]}px {CARD_PADDING_PX[1]}px;
+  background-color: {PANEL_BACKGROUND};
+  border: {HAIRLINE_WIDTH_PX}px solid var(--hairline);
+  border-radius: {PANEL_RADIUS_PX}px;
+  padding: {PANEL_PADDING_PX}px;
+  box-sizing: border-box;
 }}
 
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
@@ -274,8 +279,8 @@ h4 {{ font-size: {TYPE_SIZE_HEADING_3_PX}px; }}
 }}
 
 [data-testid="stDataFrame"] {{
-  border: {HAIRLINE_WIDTH_PX}px solid var(--hairline);
-  border-radius: {CARD_RADIUS_PX}px;
+  border: {TABLE_OUTER_BORDER};
+  border-radius: {TABLE_RADIUS_PX}px;
   color: var(--text-primary);
   font-family: {FONT_STACK};
   font-size: {TYPE_SIZE_BODY_PX}px;
@@ -314,7 +319,11 @@ a:hover {{
   background-color: var(--surface-raised) !important;
 }}
 
-:focus-visible {{
+[data-testid="stMain"]:focus-visible {{
+  outline: none;
+}}
+
+:focus-visible:not([data-testid="stMain"]) {{
   outline: {FOCUS_RING_WIDTH_PX}px solid var(--link-text);
   outline-offset: {SPACE_4_PX // 2}px;
 }}
@@ -323,14 +332,6 @@ label, button, input, textarea, [role="option"] {{
   text-transform: none;
 }}
 
-a, button, input, textarea, [role="combobox"], [role="radio"], [role="option"] {{
-  transition:
-    color {HOVER_TRANSITION_MS}ms {MOTION_EASING},
-    background-color {HOVER_TRANSITION_MS}ms {MOTION_EASING},
-    border-color {HOVER_TRANSITION_MS}ms {MOTION_EASING},
-    opacity {HOVER_TRANSITION_MS}ms {MOTION_EASING},
-    transform {HOVER_TRANSITION_MS}ms {MOTION_EASING};
-}}
 </style>"""
 
 
@@ -347,6 +348,8 @@ def render_chart_heading(title: str, sample_size: int) -> None:
 def style_chart(chart):
     """Apply the shared font, text roles, and hairline chart grid to Altair."""
     return chart.configure(
+        background=CHART_BACKGROUND,
+        padding=CHART_PADDING_PX,
         font=FONT_STACK,
         axis=alt.AxisConfig(
             grid=True,

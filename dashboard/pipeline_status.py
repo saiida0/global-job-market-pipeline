@@ -11,7 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import streamlit as st
 
-from dashboard.presentation import format_count, pipeline_history_table
+from dashboard.presentation import format_count, pipeline_history_table, render_panel
 from dashboard.queries import (
     compact_utc_timestamp,
     fetch_pipeline_runs,
@@ -53,10 +53,18 @@ else:
     )
 
     history = pipeline_history_table(runs)
-    with st.container(key="pipeline_runs_table"):
-        st.dataframe(
-            history,
-            width="stretch",
-            hide_index=True,
-            alt="The ten most recent pipeline runs and their job counts",
-        )
+
+    def render_history_visual():
+        with st.container(key="pipeline_runs_table"):
+            st.dataframe(
+                history,
+                width="stretch",
+                hide_index=True,
+                alt="The ten most recent pipeline runs and their job counts",
+            )
+
+    render_panel(
+        "Recent pipeline runs",
+        len(history),
+        render_history_visual,
+    )
