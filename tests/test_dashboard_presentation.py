@@ -4,6 +4,24 @@ import pandas as pd
 from dashboard import presentation, queries, theme
 
 
+def fake_posting_data():
+    return pd.DataFrame(
+        {
+            "publication_day": pd.to_datetime(
+                [
+                    "2026-10-01",
+                    "2026-12-01",
+                    "2026-12-08",
+                    "2026-12-08",
+                ],
+                utc=True,
+            ),
+            "source": ["Remotive", "Remotive", "Remotive", "Jobicy"],
+            "job_count": [99, 2, 3, 1],
+        }
+    )
+
+
 def test_axis_tick_helpers_never_exceed_six_ticks():
     domain, numeric_ticks = presentation.bar_chart_domain_and_ticks(101)
     fake_dates = pd.date_range("2026-11-01", periods=12, tz="UTC")
@@ -37,44 +55,94 @@ def test_postings_ticks_show_a_rounded_200_maximum():
 
 
 def test_postings_panels_use_source_specific_integer_axis_ticks():
-    fake_postings = pd.DataFrame(
-        {
-            "publication_day": pd.to_datetime(
-                ["2026-11-01", "2026-11-02", "2026-11-01", "2026-11-02"],
-                utc=True,
-            ),
-            "source": ["Remotive", "Remotive", "Jobicy", "Jobicy"],
-            "job_count": [198, 180, 34, 20],
-        }
-    )
-
-    spec = presentation.postings_per_day_chart(fake_postings).to_dict()
+    spec = presentation.postings_per_day_chart(fake_posting_data()).to_dict()
     panels = {panel["title"]: panel for panel in spec["vconcat"]}
+    expected_days = [
+        day.strftime("%b %d")
+        for day in pd.date_range("2026-11-09", "2026-12-08", freq="D")
+    ]
+    expected_ticks = ["Nov 10", "Nov 17", "Nov 24", "Dec 01", "Dec 08"]
 
     assert spec["resolve"]["scale"]["y"] == "independent"
-    assert panels["Remotive"]["encoding"]["y"]["axis"]["format"] == "d"
+    for panel in panels.values():
+        assert panel["mark"]["type"] == "bar"
+        assert panel["mark"]["color"] == theme.CHART_ACCENT_COLOR
+        assert panel["encoding"]["x"]["sort"] == expected_days
+        assert panel["encoding"]["x"]["axis"]["values"] == expected_ticks
+        assert panel["encoding"]["x"]["axis"]["labelOverlap"] is True
+        assert panel["encoding"]["y"]["axis"]["format"] == "d"
+
     assert panels["Remotive"]["encoding"]["y"]["axis"]["values"] == [
         0,
-        50,
-        100,
-        150,
-        200,
+        1,
+        2,
+        3,
     ]
-    assert panels["Jobicy"]["encoding"]["y"]["axis"]["values"] == [
-        0,
-        10,
-        20,
-        30,
-        40,
-    ]
-    assert panels["Remotive"]["encoding"]["y"]["scale"]["domain"] == [0, 200]
-    assert panels["Jobicy"]["encoding"]["y"]["scale"]["domain"] == [0, 40]
+    assert panels["Jobicy"]["encoding"]["y"]["axis"]["values"] == [0, 1]
+    assert panels["Remotive"]["encoding"]["y"]["scale"]["domain"] == [0, 3]
+    assert panels["Jobicy"]["encoding"]["y"]["scale"]["domain"] == [0, 1]
     assert all(
         len(panel["encoding"]["y"]["axis"]["values"])
         == len(set(panel["encoding"]["y"]["axis"]["values"]))
         <= 5
         for panel in panels.values()
     )
+
+
+def test_postings_daily_counts_use_one_30_day_window_and_fill_empty_days():
+    daily = presentation.postings_daily_counts(fake_posting_data())
+    expected_days = pd.date_range("2026-11-09", "2026-12-08", freq="D")
+
+    assert presentation.postings_window(fake_posting_data()) == (
+        expected_days[0],
+        expected_days[-1],
+    )
+    assert daily.groupby("source").size().to_dict() == {
+        "Jobicy": 30,
+        "Remotive": 30,
+    }
+    for _, source_rows in daily.groupby("source"):
+        assert source_rows["day"].tolist() == expected_days.tolist()
+
+    zero_remotive_day = daily.loc[
+        (daily["source"] == "Remotive") & (daily["day"] == expected_days[0]),
+        "job_count",
+    ].item()
+    zero_jobicy_day = daily.loc[
+        (daily["source"] == "Jobicy")
+        & (daily["day"] == pd.Timestamp("2026-12-01")),
+        "job_count",
+    ].item()
+    assert zero_remotive_day == 0
+    assert zero_jobicy_day == 0
+    assert "2026-10-01" not in daily["date_text"].tolist()
+
+
+def test_postings_small_maximum_uses_integer_ticks_every_one():
+    assert presentation.integer_axis_tick_values(3) == [0, 1, 2, 3]
+    assert presentation.integer_axis_tick_values(10) == list(range(11))
+
+
+def test_postings_window_job_count_excludes_postings_outside_window():
+    assert presentation.postings_window_job_count(fake_posting_data()) == 6
+
+
+def test_postings_chart_handles_empty_and_all_invalid_dates():
+    frames = [
+        pd.DataFrame(columns=["publication_day", "source", "job_count"]),
+        pd.DataFrame(
+            {
+                "publication_day": ["not-a-date", None],
+                "source": ["Remotive", "Jobicy"],
+                "job_count": [1, 2],
+            }
+        ),
+    ]
+
+    for frame in frames:
+        assert presentation.postings_daily_counts(frame).empty
+        assert presentation.postings_window_job_count(frame) == 0
+        assert presentation.postings_per_day_chart(frame) is None
 
 
 def test_render_panel_keeps_heading_visual_and_captions_in_order(monkeypatch):

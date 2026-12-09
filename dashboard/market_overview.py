@@ -43,6 +43,7 @@ from dashboard.presentation import (
     category_jobs_table,
     format_count,
     postings_per_day_chart,
+    postings_window_job_count,
     render_panel,
     salary_category_table,
     skills_chart_frame,
@@ -304,16 +305,14 @@ with salary_column:
 
 with posting_column:
     posting_data = postings_per_day(selected_jobs)
-    dated_jobs = (
-        int(posting_data["job_count"].sum()) if not posting_data.empty else 0
-    )
+    window_postings = postings_window_job_count(posting_data)
+    postings_chart = postings_per_day_chart(posting_data)
 
     def render_postings_visual():
-        if posting_data.empty:
+        if postings_chart is None:
             st.info("No publication dates are available for these jobs.")
             return
 
-        postings_chart = postings_per_day_chart(posting_data)
         st.altair_chart(
             postings_chart,
             width="stretch",
@@ -322,10 +321,11 @@ with posting_column:
 
     render_panel(
         "Postings per day",
-        dated_jobs,
+        window_postings,
         render_postings_visual,
         captions=[
-            "Counts reflect each source's fetch window, not total market volume"
+            "Last 30 days. Counts reflect each source's fetch window, "
+            "not total market volume"
         ],
         height="stretch",
     )

@@ -23,6 +23,8 @@ from dashboard.theme import (
 BAR_AXIS_HEADROOM = 1.08
 BAR_TICK_BASE = 50
 MAX_INTEGER_AXIS_TICKS = 5
+POSTINGS_WINDOW_DAYS = 30
+POSTINGS_TICK_INTERVAL_DAYS = 7
 
 
 def integer_axis_tick_values(
@@ -33,8 +35,8 @@ def integer_axis_tick_values(
         return []
     max_ticks = min(int(max_ticks), MAX_INTEGER_AXIS_TICKS)
     maximum = max(0, int(maximum))
-    if maximum == 0:
-        return [0]
+    if maximum <= 10:
+        return list(range(maximum + 1))
     if max_ticks == 1:
         return [0]
 
@@ -149,24 +151,123 @@ def date_axis_tick_values(values, max_ticks: int = 6) -> list[pd.Timestamp]:
     return dates.iloc[indices].tolist()
 
 
+def _valid_posting_days(posting_data: pd.DataFrame) -> pd.DataFrame:
+    """Return valid posting rows with UTC publication days normalized."""
+    required_columns = {"publication_day", "source", "job_count"}
+    if posting_data.empty or not required_columns.issubset(posting_data.columns):
+        return pd.DataFrame(columns=["source", "day", "job_count"])
+
+    frame = posting_data[["publication_day", "source", "job_count"]].copy()
+    dates = pd.to_datetime(frame["publication_day"], errors="coerce", utc=True)
+    frame["day"] = dates.dt.tz_localize(None).dt.normalize()
+    frame["job_count"] = pd.to_numeric(
+        frame["job_count"], errors="coerce"
+    ).fillna(0)
+    return frame.dropna(subset=["day", "source"])
+
+
+def postings_window(
+    posting_data: pd.DataFrame,
+) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """Return the shared 30-day window ending at the latest publication day."""
+    frame = _valid_posting_days(posting_data)
+    if frame.empty:
+        return None
+    end = frame["day"].max()
+    start = end - pd.Timedelta(days=POSTINGS_WINDOW_DAYS - 1)
+    return start, end
+
+
+def weekly_tick_days(start: pd.Timestamp, end: pd.Timestamp) -> list[pd.Timestamp]:
+    """Return weekly axis dates counted backwards from the latest posting day."""
+    ticks = []
+    day = end
+    while day >= start:
+        ticks.append(day)
+        day -= pd.Timedelta(days=POSTINGS_TICK_INTERVAL_DAYS)
+    return list(reversed(ticks))
+
+
+def postings_daily_counts(posting_data: pd.DataFrame) -> pd.DataFrame:
+    """Return zero-filled daily counts per source over one shared window."""
+    columns = ["source", "day", "job_count", "day_label", "date_text"]
+    window = postings_window(posting_data)
+    if window is None:
+        return pd.DataFrame(columns=columns)
+
+    start, end = window
+    frame = _valid_posting_days(posting_data)
+    frame = frame.loc[frame["day"].between(start, end)]
+    all_days = pd.date_range(start, end, freq="D")
+    sources = sorted(
+        frame["source"].dropna().unique(), key=lambda value: str(value).casefold()
+    )
+    parts = []
+    for source in sources:
+        counts = (
+            frame.loc[frame["source"] == source]
+            .groupby("day")["job_count"]
+            .sum()
+            .reindex(all_days, fill_value=0)
+        )
+        parts.append(
+            pd.DataFrame(
+                {
+                    "source": source,
+                    "day": all_days,
+                    "job_count": counts.to_numpy().astype(int),
+                }
+            )
+        )
+
+    if not parts:
+        return pd.DataFrame(columns=columns)
+    result = pd.concat(parts, ignore_index=True)
+    result["day_label"] = result["day"].dt.strftime("%b %d")
+    result["date_text"] = result["day"].dt.strftime("%Y-%m-%d")
+    return result
+
+
+def postings_window_job_count(posting_data: pd.DataFrame) -> int:
+    """Count postings that fall inside the shared 30-day window."""
+    daily = postings_daily_counts(posting_data)
+    return int(daily["job_count"].sum()) if not daily.empty else 0
+
+
 def postings_per_day_chart(posting_data: pd.DataFrame):
-    """Build one source panel with its own whole-number y-axis ticks."""
-    date_ticks = date_axis_tick_values(posting_data["publication_day"])
+    """Build one bar panel per source with a shared window and weekly ticks."""
+    daily = postings_daily_counts(posting_data)
+    if daily.empty:
+        return None
+
+    start, end = daily["day"].min(), daily["day"].max()
+    day_labels = [
+        day.strftime("%b %d") for day in pd.date_range(start, end, freq="D")
+    ]
+    tick_labels = [
+        day.strftime("%b %d") for day in weekly_tick_days(start, end)
+    ]
     source_charts = []
     for source in sorted(
-        posting_data["source"].dropna().unique(), key=str.casefold
+        daily["source"].dropna().unique(), key=lambda value: str(value).casefold()
     ):
-        source_data = posting_data.loc[posting_data["source"] == source]
+        source_data = daily.loc[daily["source"] == source]
         maximum = int(source_data["job_count"].max())
         source_ticks = integer_axis_tick_values(maximum)
         source_charts.append(
             alt.Chart(source_data)
-            .mark_line(color=CHART_ACCENT_COLOR)
+            .mark_bar(color=CHART_ACCENT_COLOR)
             .encode(
                 x=alt.X(
-                    "publication_day:T",
+                    "day_label:O",
                     title="Date posted",
-                    axis=alt.Axis(format="%b %d", values=date_ticks),
+                    sort=day_labels,
+                    axis=alt.Axis(
+                        values=tick_labels,
+                        labelAngle=0,
+                        labelOverlap=True,
+                        ticks=False,
+                    ),
                 ),
                 y=alt.Y(
                     "job_count:Q",
@@ -180,9 +281,8 @@ def postings_per_day_chart(posting_data: pd.DataFrame):
                 tooltip=[
                     alt.Tooltip("source:N", title="Source"),
                     alt.Tooltip(
-                        "publication_day:T",
+                        "date_text:N",
                         title="Date posted",
-                        format="%Y-%m-%d",
                     ),
                     alt.Tooltip("job_count:Q", title="Number of jobs", format=","),
                 ],

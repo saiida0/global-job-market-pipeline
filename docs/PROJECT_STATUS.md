@@ -73,11 +73,10 @@ combined run totals and exits unsuccessfully if either source fails.
   on controls while the main scroll container has no focus outline.
 - The Role focus radio filters all charts and listings to software development,
   data and analytics, and AI and machine learning roles when selected.
-- Daily posting counts use a continuous UTC date axis and one compact panel per
-  source with independent y-scales and `Mon DD` labels. Counts reflect each
-  source's fetch window, not total market volume. Each panel uses whole-number
-  ticks at nice multiples of 10, 20, 50, or 100, capped at five, with the
-  upper value rounded up to include the data maximum.
+- The daily postings chart uses one shared 30-day window ending at the latest
+  publication day, zero-filled bars, weekly `Mon DD` ticks, independent integer
+  scales, and a window-only sample count. Its caption describes each source's
+  fetch window rather than total market volume.
 - The top three skills use the blue accent and the remaining skill bars use
   neutral gray. The salary table uses yearly USD only, hides categories with
   fewer than ten salary jobs, and sorts by median salary. A job's salary value
@@ -236,3 +235,10 @@ dashboard with streamlit run dashboard/app.py. Run the project tests with:
 ~~~powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ~~~
+
+## Documentation and CI
+
+- The recruiter-focused README describes both source pipelines, the three dashboard pages, database tables, data-retention boundary, accuracy sample, and current limitations.
+- `.github/workflows/tests.yml` runs `python -m pytest -q` on pushes and pull requests to `main` with Ubuntu and Python 3.11.
+- Test imports use dummy PostgreSQL settings and a patched dotenv loader. Database access and API requests are replaced with fakes, and snapshot tests use temporary directories, so pytest does not require `.env`, a PostgreSQL server, or the local `data/` and `logs/` folders.
+- `docs/images/README.txt` lists the three dashboard screenshots expected under `docs/images/`.
