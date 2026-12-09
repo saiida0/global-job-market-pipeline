@@ -1,122 +1,180 @@
 # Global Job Market Intelligence Pipeline
 
-Batch data pipeline for collecting remote job postings from Remotive, cleaning
-them into a consistent schema, and loading the result into PostgreSQL for
-analysis. The local dashboard reads the stored listings and summarizes demand,
-skills, salaries, and publication activity.
+A Python pipeline that collects remote job listings from Remotive and Jobicy, stores cleaned records and extracted skills in PostgreSQL, and presents the data in a three-page Streamlit dashboard.
 
-## Project Structure
+![tests](https://github.com/saiida0/global-job-market-pipeline/actions/workflows/tests.yml/badge.svg)
 
-~~~text
-.
-|-- analysis/               # Exploratory analysis notebook
-|-- dashboard/
-|   |-- app.py              # Local Streamlit dashboard
-|   +-- queries.py          # Read-only query and tested shaping functions
-|-- docs/
-|   +-- PROJECT_STATUS.md   # Current project status
-|-- tests/                  # Pipeline and dashboard tests
-|-- src/
-|   |-- fetch_jobs.py       # Remotive API ingestion
-|   |-- clean_jobs.py       # Cleaning and salary parsing
-|   |-- skill_extractor.py  # Dictionary-based job skill extraction
-|   |-- load_jobs.py        # PostgreSQL loading
-|   |-- main.py             # Pipeline orchestration
-|   |-- reprocess.py        # Reprocess a saved snapshot without fetching
-|   +-- run_log.py          # Run history and daily statistics
-|-- schema.sql              # PostgreSQL tables and indexes
-|-- requirements.txt        # Python dependencies
-+-- .env.example             # Environment variable template
-~~~
+## What it does
 
-## Setup
+- Fetches listings from Remotive and Jobicy and saves timestamped raw JSON snapshots.
+- Cleans provider records, parses salaries, normalizes dates to UTC, and extracts tracked skills from titles and descriptions.
+- Upserts jobs by `(source, source_id)` and stores extracted skills separately from provider tags.
+- Summarizes listings, salary data, skills, and pipeline runs in a read-only Streamlit dashboard.
+- Is scheduled twice daily through Windows Task Scheduler and `scripts/run_pipeline.bat`; runs happen whenever the host machine is on.
 
-Create and activate a virtual environment:
+## Architecture
 
-~~~powershell
+```mermaid
+flowchart LR
+    Scheduler["Windows Task Scheduler<br/>twice daily"] --> Batch["scripts/run_pipeline.bat"]
+    Batch --> Main["python -m src.main"]
+
+    Remotive["Remotive API"] --> Fetch
+    Jobicy["Jobicy API"] --> Fetch
+    Main --> Fetch["Fetch<br/>retries · six-hour snapshot guard<br/>Jobicy: 1.5-second page interval; Retry-After"]
+    Fetch --> Raw["Timestamped raw JSON snapshots<br/>original provider responses"]
+    Raw --> Clean["Clean<br/>salary parser · UTC dates · skill extraction<br/>provider category and tag fields"]
+    Clean --> Load["Load<br/>UPSERT on (source, source_id)"]
+
+    subgraph PostgreSQL
+        Jobs[(jobs)]
+        ExtractedSkills[(extracted_job_skills)]
+        PipelineRuns[(pipeline_runs)]
+        DailyStats[(daily_stats)]
+        DailySkills[(daily_skill_counts)]
+    end
+
+    Load --> Jobs
+    Load --> ExtractedSkills
+    Main --> RunLog["Run and daily statistics"]
+    RunLog --> PipelineRuns
+    RunLog --> DailyStats
+    RunLog --> DailySkills
+
+    Jobs --> CategoryMap["Shared category mapping<br/>for dashboard display"]
+    CategoryMap --> Dashboard["Streamlit dashboard"]
+    Jobs --> Dashboard
+    ExtractedSkills --> Dashboard
+    PipelineRuns --> Dashboard
+    Dashboard --> Overview["Market Overview"]
+    Dashboard --> Match["Skill Match"]
+    Dashboard --> Pipeline["Pipeline"]
+```
+
+## Screenshots
+
+Market Overview:
+
+![Market Overview](docs/images/market-overview-1.png)
+
+![Market Overview, salary and postings](docs/images/market-overview-2.png)
+
+Skill Match, with Python and SQL selected:
+
+![Skill Match](docs/images/skill-match-1.png)
+
+Pipeline status:
+
+![Pipeline](docs/images/pipeline.png)
+
+## Key results
+
+Data as of 9 December 2026, refreshed by the scheduled pipeline:
+
+- 5,156 listings stored from two sources. 1,816 (35.2%) mention at least one tracked skill, and 1,776 list a yearly USD salary.
+- Most requested tracked skills: Python, AWS, SQL, Kubernetes, Google Cloud Platform.
+- 185 automated tests, using fake data only, run on every push through GitHub Actions.
+- The salary parser matched 12 of 13 labeled salary strings.
+- On 30 hand-labeled postings, the skill extractor scored 100.0% precision, 95.6% recall, and 97.7% F1. Labels were AI-assisted and reviewed by the author; this is a small sample.
+- The dictionary covers 43.6% of labeled skill mentions; 88 of 156 mentions are outside it.
+
+## Quick start
+
+Use PowerShell from the repository root:
+
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-~~~
-
-Install dependencies:
-
-~~~powershell
 pip install -r requirements.txt
-~~~
-
-Copy .env.example to .env and fill in your PostgreSQL credentials:
-
-~~~powershell
 Copy-Item .env.example .env
-~~~
+```
 
-Create the database tables with schema.sql before the first load. It defines
-jobs, extracted_job_skills, pipeline_runs, daily_stats, and daily_skill_counts.
+Add the PostgreSQL settings to `.env`, then apply `schema.sql` to that database before the first pipeline run. The `.env` file is local and should not be committed.
 
-## Run the Pipeline
+Run the pipeline, reprocess the newest saved Remotive snapshot, start the dashboard, or run the tests:
 
-From the project root, run the full pipeline:
-
-~~~powershell
+```powershell
 python -m src.main
-~~~
-
-The pipeline saves each raw API response to
-data/raw/remotive_jobs_YYYYMMDD_HHMMSS.json using a UTC timestamp and writes
-the latest cleaned dataset to data/jobs_latest.json. If the newest raw
-snapshot is less than 6 hours old, the pipeline reuses it instead of making
-another API request. Remotive advises a maximum of 4 fetches per day and blocks
-requests over 2 per minute. Set FORCE_FETCH=true in .env to force a live
-fetch despite the reuse guard; the default is FORCE_FETCH=false.
-
-## Skill Extraction
-
-During cleaning, the pipeline checks each job title and description against a
-deterministic, case-insensitive skills dictionary. It writes canonical matches
-to `extracted_skills` in the cleaned JSON and stores them in the separate
-`extracted_job_skills` table with the extractor version. Remotive-provided
-`tags` remain a separate field and are not replaced by extracted skills.
-
-Descriptions are not included in cleaned JSON or PostgreSQL. Raw snapshots are
-kept unchanged for reprocessing, so they continue to contain the full API
-response, including descriptions when supplied. The existing
-`daily_skill_counts` snapshot still counts Remotive tags.
-
-The initial dictionary only finds listed terms and aliases. It can miss
-unlisted skills and may match ambiguous terms such as “Spark” without enough
-context; it does not infer related skills or understand synonyms beyond the
-configured aliases.
-
-To clean and load the newest existing raw snapshot without fetching from
-Remotive, run:
-
-~~~powershell
 python -m src.reprocess
-~~~
+python -m streamlit run dashboard/app.py
+.\.venv\Scripts\python.exe -m pytest -q
+```
 
-## Run the Dashboard
+## Project structure
 
-After installing the requirements and configuring PostgreSQL, start the
-read-only local dashboard from the project root:
+```text
+.
+├── .github/workflows/tests.yml
+├── .streamlit/config.toml
+├── analysis/
+│   ├── eda.ipynb
+│   ├── excel_context_sample.txt
+│   ├── labels/
+│   │   ├── salary_labels.csv
+│   │   ├── skill_dictionary.txt
+│   │   └── skill_labels.csv
+│   ├── results/accuracy_summary.md
+│   ├── make_samples.py
+│   ├── score_accuracy.py
+│   └── skill_context_check.py
+├── dashboard/
+│   ├── app.py
+│   ├── market_overview.py
+│   ├── skill_match.py
+│   ├── pipeline_status.py
+│   ├── queries.py
+│   ├── presentation.py
+│   ├── insights.py
+│   ├── insight_format.py
+│   └── theme.py
+├── docs/
+│   ├── images/
+│   │   ├── .gitkeep
+│   │   └── README.txt
+│   └── PROJECT_STATUS.md
+├── migrations/001_composite_job_key.sql
+├── scripts/run_pipeline.bat
+├── src/
+│   ├── __init__.py
+│   ├── categories.py
+│   ├── clean_jobs.py
+│   ├── config.py
+│   ├── fetch_jobs.py
+│   ├── jobicy.py
+│   ├── load_jobs.py
+│   ├── logging_config.py
+│   ├── main.py
+│   ├── reprocess.py
+│   ├── run_log.py
+│   ├── schemas.py
+│   ├── skill_extractor.py
+│   ├── time_utils.py
+│   └── validators.py
+├── tests/
+│   └── conftest.py
+├── .env.example
+├── .gitignore
+├── pyproject.toml
+├── requirements.txt
+└── schema.sql
+```
 
-~~~powershell
-streamlit run dashboard/app.py
-~~~
+The pipeline creates local `data/` and `logs/` output; both are excluded from Git.
 
-The dashboard uses the same PostgreSQL settings as the pipeline, caches query
-results for 5 minutes, and provides category, job type, and location filters.
-Its salary chart includes yearly USD listings only; hourly and non-USD salaries
-are excluded.
+## Data sources and terms
 
-Job data from the Remotive API (https://remotive.com). Each listing links to
-its original Remotive posting. Private, non-commercial academic project.
+Job data comes from [Remotive](https://remotive.com) and [Jobicy](https://jobicy.com). Each cleaned listing links to its original posting. Both fetchers reuse snapshots for six hours. Jobicy waits 1.5 seconds between pages and honors `Retry-After` on HTTP 429 and 503 responses, keeping pagination at no more than one request per second.
+
+Cleaned JSON and PostgreSQL store extracted skill names, not job descriptions. Raw API snapshots preserve the provider responses and may include descriptions; they remain local runtime data. The project is private, non-commercial, and academic.
+
+## Limitations
+
+- Remotive provides a small sample.
+- Jobicy provides a rolling seven-day window.
+- The skill extractor uses a tech-focused dictionary of 23 skills and can miss unlisted skills or context-dependent mentions.
+- Salary charts include yearly USD listings only.
+- Windows Task Scheduler runs only while its host machine is available.
 
 ## Credits
 
-Dashboard design rules adapted from unslop by Damir Sokolovsky (CC BY 4.0), github.com/heydamir/unslop
-
-## Data Policy
-
-This project retains timestamped raw snapshots for each run. Each run
-overwrites only the latest cleaned dataset. Commit source code, docs, and
-configuration templates only.
+Job data: [Remotive](https://remotive.com) and [Jobicy](https://jobicy.com). Dashboard design rules adapted from [unslop by Damir Sokolovsky](https://github.com/heydamir/unslop), licensed under CC BY 4.0.
